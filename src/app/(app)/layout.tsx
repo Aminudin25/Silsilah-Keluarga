@@ -8,6 +8,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           <Link href="/" className="font-semibold">
             Silsilah
           </Link>
+          <Link href="/pohon" className="opacity-80 hover:opacity-100">
+            Pohon
+          </Link>
           <Link href="/orang" className="opacity-80 hover:opacity-100">
             Daftar orang
           </Link>

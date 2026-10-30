@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  defaultFocus,
   displayName,
   lifeSpan,
   relationsOf,
@@ -100,4 +101,16 @@ test("displayName dan lifeSpan", () => {
   assert.equal(lifeSpan(person("a", "A", { is_living: false, birth_year: 1900, death_date: "1975-01-01" })), "1900 – 1975");
   assert.equal(lifeSpan(person("a", "A", { is_living: false })), "sudah wafat");
   assert.equal(lifeSpan(person("a", "A", { is_living: false, death_date: "1980-01-01" })), "? – 1980");
+});
+
+test("defaultFocus: permintaan, akun, akar cabang, lalu leluhur dengan anak terbanyak", () => {
+  assert.equal(defaultFocus(family, { requested: "c1", personId: "a1" }), "c1");
+  assert.equal(defaultFocus(family, { requested: "tidak-ada", personId: "a1" }), "a1");
+  assert.equal(defaultFocus(family, { personId: "tidak-ada", branchRootId: "a2" }), "a2");
+  // tanpa petunjuk: Mbah (tanpa orang tua, 2 anak) menang atas istrinya (1 anak)
+  assert.equal(defaultFocus(family), "mbah");
+});
+
+test("defaultFocus: silsilah kosong menghasilkan null", () => {
+  assert.equal(defaultFocus({ people: [], parentChild: [], marriages: [] }), null);
 });

@@ -3,8 +3,8 @@
 Website silsilah keluarga yang privat (hanya untuk anggota yang diundang).
 Next.js (App Router) + TypeScript + Tailwind, dengan Supabase (Postgres, Auth, Storage).
 
-Status: **Fase 1 — input data** selesai (daftar orang + pencarian, profil, tambah anak/pasangan, ubah, hapus).
-Pohon visual (Fase 2) serta galeri dan cerita (Fase 3) menyusul.
+Status: **Fase 2 — pohon visual** selesai (di atas Fase 1: daftar orang + pencarian, profil, tambah anak/pasangan, ubah, hapus).
+Galeri foto dan cerita keluarga (Fase 3) menyusul.
 
 ## Peran
 | Peran | Hak |
@@ -59,14 +59,21 @@ insert into profile (user_id, role, branch_root_id)
 select id, 'admin', '<id orang akar cabangnya>' from auth.users where email = 'email@admin.com';
 ```
 
+## Pohon silsilah (`/pohon`)
+Tampilan **fokus ke satu orang**: leluhur di atas, keturunan di bawah, pasangan di samping, saudara sebaris.
+Ketuk kartu untuk memindahkan fokus, atau pilih nama di kolom *Fokus ke*. Tombol *Profil* di kartu membuka halaman profil.
+Jumlah generasi di atas/bawah bisa diatur; geser dan cubit untuk zoom. Memakai library `family-chart` (d3).
+Garis pasangan berlabel *cerai* bila statusnya cerai. Kartu bertanda **?** berarti data belum dipastikan benar.
+
 ## Pengujian
-- `npm test` — logika relasi dan validasi form (tanpa database).
+- `npm test` — logika relasi, validasi form, dan adaptor data pohon (tanpa database).
 - `supabase/tests/run_rls_tests.sh` — aturan akses dan alur penulisan di Postgres lokal (lihat bawah).
 
 ## Struktur
 - `src/proxy.ts`, `src/lib/supabase/` — penyegaran sesi dan klien Supabase (di Next.js 16, `middleware` bernama `proxy`).
 - `src/app/login`, `src/app/auth/*` — login dengan kode email, callback (cadangan), keluar.
-- `src/lib/` — logika murni (`family.ts`, `person-form.ts`) dan pemuat data (`data.ts`).
+- `src/lib/` — logika murni (`family.ts`, `person-form.ts`, `tree-data.ts`) dan pemuat data (`data.ts`).
+- `src/components/family-tree.tsx` — komponen pohon (klien); `src/app/(app)/pohon/` — halamannya.
 - `src/app/(app)/orang/` — daftar, profil, dan Server Actions.
 - `supabase/migrations/` — skema, RLS, dan fungsi `add_child` / `add_spouse`.
 - `supabase/tests/` — pengujian RLS.

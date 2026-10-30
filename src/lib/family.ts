@@ -79,3 +79,37 @@ export function searchPeople(people: Person[], query: string): Person[] {
 
 export const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Orang yang pertama kali difokuskan di pohon: yang diminta (bila ada),
+ * lalu akun itu sendiri, lalu akar cabang adminnya, lalu leluhur tertua
+ * (tanpa orang tua, anak terbanyak) supaya Mbah muncul lebih dulu.
+ */
+export function defaultFocus(
+  family: Family,
+  opts: { requested?: string | null; personId?: string | null; branchRootId?: string | null } = {},
+): string | null {
+  const exists = (id?: string | null): id is string =>
+    !!id && family.people.some((p) => p.id === id);
+  if (exists(opts.requested)) return opts.requested;
+  if (exists(opts.personId)) return opts.personId;
+  if (exists(opts.branchRootId)) return opts.branchRootId;
+
+  const hasParent = new Set(family.parentChild.map((r) => r.child_id));
+  const kids = new Map<string, number>();
+  for (const r of family.parentChild) kids.set(r.parent_id, (kids.get(r.parent_id) ?? 0) + 1);
+  const roots = family.people.filter((p) => !hasParent.has(p.id));
+  const pool = roots.length > 0 ? roots : family.people;
+  const best = [...pool].sort((a, b) => {
+    const ka = kids.get(a.id) ?? 0;
+    const kb = kids.get(b.id) ?? 0;
+    if (ka !== kb) return kb - ka;
+    if (a.birth_year !== b.birth_year) {
+      if (a.birth_year == null) return 1;
+      if (b.birth_year == null) return -1;
+      return a.birth_year - b.birth_year;
+    }
+    return a.full_name.localeCompare(b.full_name, "id");
+  })[0];
+  return best?.id ?? null;
+}

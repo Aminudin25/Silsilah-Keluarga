@@ -1,0 +1,96 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { cardHtml, escapeHtml, toTreeData } from "./tree-data.ts";
+import type { Family } from "./family.ts";
+import type { Person } from "./types.ts";
+
+function person(id: string, full_name: string, extra: Partial<Person> = {}): Person {
+  return {
+    id, full_name, nickname: null, gender: null, birth_year: null, death_date: null,
+    death_precision: "unknown", is_living: true, photo_path: null, bio: null, verified: true,
+    ...extra,
+  };
+}
+
+const family: Family = {
+  people: [
+    person("a-mbah", "Mbah", { gender: "L", is_living: false }),
+    person("b-istri", "Istri"),                  // gender kosong -> lawan dari Mbah
+    person("c-anak", "Anak"),                    // gender kosong, tanpa pasangan
+    person("d-x", "Ortu X"),                     // kedua orang tua tanpa gender
+    person("e-y", "Ortu Y"),
+    person("f-kid", "Kid"),
+    person("g-extra", "Orang tua ketiga", { gender: "L" }),
+  ],
+  parentChild: [
+    { parent_id: "a-mbah", child_id: "c-anak" },
+    { parent_id: "b-istri", child_id: "c-anak" },
+    { parent_id: "d-x", child_id: "f-kid" },
+    { parent_id: "e-y", child_id: "f-kid" },
+    { parent_id: "g-extra", child_id: "f-kid" }, // melebihi batas dua orang tua
+  ],
+  marriages: [
+    { id: "m1", person_a: "a-mbah", person_b: "b-istri", status: "divorced", start_year: null, end_year: null },
+    { id: "m2", person_a: "d-x", person_b: "e-y", status: "widowed", start_year: null, end_year: null },
+  ],
+};
+const data = toTreeData(family);
+const get = (id: string) => data.find((d) => d.id === id)!;
+
+test("gender kosong diisi lawan dari pasangan", () => {
+  assert.equal(get("a-mbah").data.gender, "M");
+  assert.equal(get("b-istri").data.gender, "F");
+});
+
+test("dua orang tua tanpa gender mendapat M dan F yang berbeda", () => {
+  const g = [get("d-x").data.gender, get("e-y").data.gender].sort();
+  assert.deepEqual(g, ["F", "M"]);
+});
+
+test("pasangan dibuat timbal balik beserta keterangannya", () => {
+  assert.deepEqual(get("a-mbah").rels.spouses, ["b-istri"]);
+  assert.deepEqual(get("b-istri").rels.spouses, ["a-mbah"]);
+  assert.equal(get("a-mbah").data.spouseNotes["b-istri"], "cerai");
+  assert.equal(get("b-istri").data.spouseNotes["a-mbah"], "cerai");
+  // "ditinggal wafat" tidak diberi label di garis pasangan
+  assert.deepEqual(get("d-x").data.spouseNotes, {});
+});
+
+test("relasi orang tua-anak simetris dan ayah ditaruh lebih dulu", () => {
+  assert.deepEqual(get("c-anak").rels.parents, ["a-mbah", "b-istri"]);
+  assert.deepEqual(get("a-mbah").rels.children, ["c-anak"]);
+  assert.deepEqual(get("b-istri").rels.children, ["c-anak"]);
+});
+
+test("anak dengan lebih dari dua orang tua dipangkas, tanpa relasi yatim", () => {
+  const parents = get("f-kid").rels.parents;
+  assert.equal(parents.length, 2);
+  for (const p of parents) assert.ok(get(p).rels.children.includes("f-kid"));
+  // orang tua yang terpangkas tidak menyimpan anak itu
+  const dropped = ["d-x", "e-y", "g-extra"].filter((p) => !parents.includes(p));
+  assert.equal(dropped.length, 1);
+  assert.ok(!get(dropped[0]).rels.children.includes("f-kid"));
+});
+
+test("semua id di rels menunjuk ke orang yang ada", () => {
+  const ids = new Set(data.map((d) => d.id));
+  for (const d of data)
+    for (const r of [...d.rels.parents, ...d.rels.spouses, ...d.rels.children])
+      assert.ok(ids.has(r), `${d.id} -> ${r}`);
+});
+
+test("escapeHtml dan kartu tidak meloloskan HTML dari nama", () => {
+  assert.equal(escapeHtml(`<img src=x onerror="a()">&'`), "&lt;img src=x onerror=&quot;a()&quot;&gt;&amp;&#39;");
+  const evil = { ...get("c-anak").data, name: `<script>alert(1)</script>`, nickname: `"><b>x</b>` };
+  const html = cardHtml(evil, "c-anak");
+  assert.ok(!html.includes("<script>"));
+  assert.ok(!html.includes("<b>x</b>"));
+  assert.ok(html.includes("&lt;script&gt;"));
+  assert.ok(html.includes('href="/orang/c-anak"'));
+});
+
+test("kartu orang yang belum dicek diberi penanda, yang wafat diberi kelas khusus", () => {
+  const html = cardHtml({ ...get("a-mbah").data, verified: false }, "a-mbah");
+  assert.ok(html.includes("ft-flag"));
+  assert.ok(html.includes("ft-gone"));
+});

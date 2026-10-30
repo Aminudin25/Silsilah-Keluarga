@@ -1,0 +1,113 @@
+/* Tema pohon; mengikuti mode terang/gelap perangkat. Ukuran kartu harus sama
+   dengan CARD_W/CARD_H di family-tree.tsx. */
+.ft-box.f3 {
+  --background-color: #f6f6f3;
+  --text-color: #171717;
+  --male-color: #a9cddb;
+  --female-color: #eab6bf;
+  --genderless-color: #d4d4d4;
+  height: min(70vh, 720px);
+  min-height: 380px;
+  max-height: none;
+  border-radius: 12px;
+  border: 1px solid rgb(0 0 0 / 0.12);
+  overflow: hidden;
+  touch-action: none;
+}
+@media (prefers-color-scheme: dark) {
+  .ft-box.f3 {
+    --background-color: #161616;
+    --text-color: #ededed;
+    --male-color: #3f6676;
+    --female-color: #7a4850;
+    --genderless-color: #444;
+    border-color: rgb(255 255 255 / 0.18);
+  }
+}
+
+.f3 div.card-inner.ft-card {
+  width: 190px;
+  height: 84px;
+  min-height: 0;
+  padding: 6px 10px;
+  border-radius: 10px;
+  text-align: center;
+  position: relative;
+  gap: 1px;
+}
+.ft-name {
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1.15;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.ft-nick,
+.ft-span {
+  font-size: 11px;
+  opacity: 0.8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ft-gone {
+  filter: saturate(0.55);
+}
+.ft-flag {
+  position: absolute;
+  top: 3px;
+  left: 5px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #f59e0b;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+}
+.ft-open {
+  position: absolute;
+  top: 3px;
+  right: 5px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.55);
+  color: #0f3d36;
+  font-size: 11px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.ft-open:hover {
+  background: rgb(255 255 255 / 0.9);
+}
+.ft-box.f3 div.card-main .card-inner {
+  outline: 4px solid #0f766e;
+}
+.ft-box.f3 div.card-inner.f3-path-to-main {
+  outline: 3px solid #0f766e;
+}
+
+/* Garis penghubung: library menulisnya putih (untuk latar gelap) */
+.ft-box.f3 path.link {
+  stroke: #6b7280;
+  stroke-width: 1.5px;
+}
+.ft-box.f3 path.link.f3-path-to-main {
+  stroke: #0f766e;
+  stroke-width: 3px;
+}
+.ft-box.f3 .link-text text {
+  fill: var(--text-color) !important; /* library memberi fill putih inline */
+  font-size: 11px !important;
+}
+@media (prefers-color-scheme: dark) {
+  .ft-box.f3 path.link {
+    stroke: #9ca3af;
+  }
+  .ft-box.f3 path.link.f3-path-to-main {
+    stroke: #5eead4;
+  }
+}

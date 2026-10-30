@@ -39,12 +39,20 @@ async function SessionInfo() {
       )}
 
       {viewer?.role && (
-        <Link
-          href="/orang"
-          className="w-fit rounded-lg bg-emerald-700 px-4 py-2.5 font-medium text-white"
-        >
-          Lihat daftar orang
-        </Link>
+        <div className="flex flex-wrap gap-3">
+          <Link
+            href="/pohon"
+            className="rounded-lg bg-emerald-700 px-4 py-2.5 font-medium text-white"
+          >
+            Lihat pohon silsilah
+          </Link>
+          <Link
+            href="/orang"
+            className="rounded-lg border border-black/20 px-4 py-2.5 font-medium dark:border-white/25"
+          >
+            Daftar orang
+          </Link>
+        </div>
       )}
     </>
   );

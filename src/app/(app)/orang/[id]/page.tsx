@@ -70,8 +70,11 @@ async function Profile({ params }: { params: PageProps<"/orang/[id]">["params"] 
             .filter(Boolean)
             .join(" · ")}
         </p>
+        <Link href={`/pohon?fokus=${person.id}`} className="inline-block text-sm underline">
+          Lihat di pohon
+        </Link>
         {!person.verified && (
-          <p className="inline-block rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
+          <p className="ml-2 inline-block rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
             Data ini belum dipastikan benar
           </p>
         )}
