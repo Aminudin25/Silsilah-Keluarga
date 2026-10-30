@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 
 const ROLE_LABEL: Record<string, string> = {
@@ -18,9 +19,11 @@ export default function Home() {
   );
 }
 
-// Membaca cookie sesi, jadi harus dibungkus Suspense agar shell halaman
-// tetap bisa di-prerender.
+// Membaca sesi, jadi harus dibungkus Suspense agar shell halaman tetap bisa
+// di-prerender. Pemeriksaan kedaluwarsa sesi memakai Date.now(), maka
+// connection() memastikan semuanya berjalan saat ada request.
 async function SessionInfo() {
+  await connection();
   const supabase = await createClient();
   const {
     data: { user },
