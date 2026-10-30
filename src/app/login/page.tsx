@@ -25,10 +25,18 @@ export default function LoginPage() {
     });
 
     if (error) {
+      console.error("Login gagal:", error);
       setStatus("error");
-      setMessage(
-        "Tidak bisa mengirim tautan. Pastikan email Anda sudah diundang oleh admin.",
-      );
+      if (error.status === 429) {
+        setMessage(
+          "Terlalu banyak permintaan tautan. Tunggu beberapa menit lalu coba lagi.",
+        );
+      } else {
+        const detail = error.code ?? error.message;
+        setMessage(
+          `Tidak bisa mengirim tautan. Pastikan email Anda sudah diundang oleh admin. (kode: ${detail})`,
+        );
+      }
       return;
     }
     setStatus("sent");
