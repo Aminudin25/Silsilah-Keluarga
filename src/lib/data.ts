@@ -3,6 +3,7 @@ import { cache } from "react";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import type { Family } from "./family";
+import { PHOTO_BUCKET } from "./photos";
 import {
   PERSON_COLUMNS,
   type Marriage,
@@ -95,8 +96,38 @@ export const getFamily = cache(async (): Promise<Family> => {
     ),
   ]);
   people.sort((a, b) => a.full_name.localeCompare(b.full_name, "id"));
+  await attachPhotoUrls(supabase, people);
   return { people, parentChild, marriages };
 });
+
+const PHOTO_TTL = 60 * 60; // detik; halaman dibuat ulang setiap request
+
+/**
+ * Isi photo_url dengan tautan bertanda tangan (bucket privat), satu
+ * permintaan untuk semua foto. Foto yang gagal ditandatangani dilewati:
+ * orangnya tampil dengan inisial.
+ */
+async function attachPhotoUrls(
+  supabase: Awaited<ReturnType<typeof db>>,
+  people: Person[],
+): Promise<void> {
+  const paths = [...new Set(people.flatMap((p) => (p.photo_path ? [p.photo_path] : [])))];
+  if (paths.length === 0) return;
+  const { data, error } = await supabase.storage
+    .from(PHOTO_BUCKET)
+    .createSignedUrls(paths, PHOTO_TTL);
+  if (error || !data) {
+    console.error("Gagal membuat tautan foto:", error?.message);
+    return;
+  }
+  const urls = new Map<string, string>();
+  for (const row of data) {
+    if (row.path && row.signedUrl && !row.error) urls.set(row.path, row.signedUrl);
+  }
+  for (const p of people) {
+    p.photo_url = p.photo_path ? (urls.get(p.photo_path) ?? null) : null;
+  }
+}
 
 /** Data privat; kosong bila tidak berhak (RLS yang memutuskan). */
 export async function getPrivate(personId: string): Promise<PersonPrivate | null> {

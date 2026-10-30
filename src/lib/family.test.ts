@@ -4,7 +4,11 @@ import {
   defaultFocus,
   displayName,
   familyStats,
+  generations,
   initials,
+  needsAttention,
+  recentlyAdded,
+  relationLine,
   lifeSpan,
   relationsOf,
   searchPeople,
@@ -146,4 +150,61 @@ test("familyStats: siklus pada data tidak membuat macet", () => {
     marriages: [],
   };
   assert.ok(familyStats(cyclic).generations >= 1);
+});
+
+test("generasi: leluhur 1, anak 2, cucu 3; menantu ikut pasangannya", () => {
+  const withInLaw: Family = {
+    ...family,
+    people: [...family.people, person("mnt", "Menantu")],
+    marriages: [
+      ...family.marriages,
+      { id: "m3", person_a: "mnt", person_b: "a1", status: "married", start_year: null, end_year: null },
+    ],
+  };
+  const g = generations(withInLaw);
+  assert.equal(g.get("mbah"), 1);
+  assert.equal(g.get("istri"), 1);
+  assert.equal(g.get("a2"), 2);
+  assert.equal(g.get("c1"), 3);
+  assert.equal(g.get("mnt"), 2);
+});
+
+test("generasi tidak berputar pada data bersiklus", () => {
+  const loop: Family = {
+    people: [person("x", "X"), person("y", "Y")],
+    parentChild: [
+      { parent_id: "x", child_id: "y" },
+      { parent_id: "y", child_id: "x" },
+    ],
+    marriages: [],
+  };
+  const g = generations(loop);
+  assert.ok((g.get("x") ?? 0) >= 1 && (g.get("y") ?? 0) >= 1);
+});
+
+test("baru ditambahkan: urut created_at terbaru, tanpa created_at dilewati", () => {
+  const f: Family = {
+    people: [
+      person("a", "A", { created_at: "2026-01-01T00:00:00Z" }),
+      person("b", "B", { created_at: "2026-03-01T00:00:00Z" }),
+      person("c", "C"),
+    ],
+    parentChild: [],
+    marriages: [],
+  };
+  assert.deepEqual(recentlyAdded(f).map((p) => p.id), ["b", "a"]);
+});
+
+test("keterangan hubungan: anak dari orang tua, atau pasangan dari", () => {
+  assert.match(relationLine(family, "a1"), /^Anak dari (Mbah & Istri Mbah|Istri Mbah & Mbah)$/);
+  assert.equal(relationLine(family, "istri2"), "Pasangan dari Mbah");
+  assert.equal(relationLine({ ...family, people: [...family.people, person("z", "Z")] }, "z"), "");
+});
+
+test("perlu dilengkapi: hanya yang belum dicek, dengan alasan pertama", () => {
+  const items = needsAttention(family, 10);
+  const reason = Object.fromEntries(items.map((i) => [i.person.id, i.reason]));
+  assert.equal(reason.istri, "Tanggal wafat belum diketahui");
+  assert.equal(reason.a1, "Data belum dipastikan benar");
+  assert.equal(items.length, family.people.length); // semua contoh belum dicek
 });

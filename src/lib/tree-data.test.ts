@@ -82,15 +82,31 @@ test("semua id di rels menunjuk ke orang yang ada", () => {
 test("escapeHtml dan kartu tidak meloloskan HTML dari nama", () => {
   assert.equal(escapeHtml(`<img src=x onerror="a()">&'`), "&lt;img src=x onerror=&quot;a()&quot;&gt;&amp;&#39;");
   const evil = { ...get("c-anak").data, name: `<script>alert(1)</script>`, nickname: `"><b>x</b>` };
-  const html = cardHtml(evil, "c-anak");
+  const html = cardHtml(evil);
   assert.ok(!html.includes("<script>"));
   assert.ok(!html.includes("<b>x</b>"));
   assert.ok(html.includes("&lt;script&gt;"));
-  assert.ok(html.includes('href="/orang/c-anak"'));
+});
+
+test("kartu memakai foto bila ada, selain itu inisial; tautan selain http ditolak", () => {
+  const base = get("c-anak").data;
+  const withPhoto = cardHtml({ ...base, photo: 'https://x.supabase.co/o/a.webp?token=1&"x' });
+  assert.ok(withPhoto.includes('<img src="https://x.supabase.co/o/a.webp?token=1&amp;&quot;x"'));
+  const noPhoto = cardHtml({ ...base, photo: "" });
+  assert.ok(!noPhoto.includes("<img"));
+  assert.ok(noPhoto.includes(`<span class="ft-avatar">${base.initials}</span>`));
+  assert.ok(!cardHtml({ ...base, photo: "javascript:alert(1)" }).includes("<img"));
+});
+
+test("kartu menyebut generasi; leluhur paling atas diberi kelas sesepuh", () => {
+  const mbah = get("a-mbah").data;
+  assert.equal(mbah.gen, 1);
+  assert.ok(cardHtml(mbah).includes("ft-elder"));
+  assert.ok(cardHtml(get("c-anak").data).includes(`Gen ${get("c-anak").data.gen}`));
 });
 
 test("kartu orang yang belum dicek diberi penanda, yang wafat diberi kelas khusus", () => {
-  const html = cardHtml({ ...get("a-mbah").data, verified: false }, "a-mbah");
+  const html = cardHtml({ ...get("a-mbah").data, verified: false });
   assert.ok(html.includes("ft-flag"));
   assert.ok(html.includes("ft-gone"));
 });

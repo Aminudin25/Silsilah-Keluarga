@@ -1,55 +1,60 @@
 @import "tailwindcss";
 
-/* Tema "hangat klasik": kertas krem, tinta cokelat tua, hijau hutan, dan emas.
+/* Tema "Arsip Hijau": latar kertas terang, tinta hijau-hitam, hijau tua sebagai
+   warna utama, dan kunyit untuk penanda generasi dan sesepuh.
    Mode gelap mengikuti perangkat. Warna dipakai lewat kelas Tailwind
    (bg-paper, text-ink, border-line, bg-primary, ...) dan oleh family-tree.css. */
 :root {
   color-scheme: light;
-  --paper: #f8f3ea;
-  --surface: #fffdf9;
-  --surface-2: #f2ebdd;
-  --ink: #2a241e;
-  --muted: #75695c;
-  --line: #e5dac7;
-  --primary: #2f5d46;
-  --primary-hover: #244a37;
-  --primary-soft: #e2ece3;
+  --paper: #f7f6f2;
+  --surface: #ffffff;
+  --surface-2: #efede7;
+  --ink: #17201c;
+  --muted: #5b6660;
+  --line: #e3e1da;
+  --primary: #1f5e47;
+  --primary-hover: #143f30;
+  --primary-soft: #e6efe9;
   --on-primary: #ffffff;
-  --gold: #a5772a;
-  --gold-soft: #f5e8cb;
-  --danger: #a3392b;
-  --danger-soft: #f8e1dc;
-  --male: #d5e3e9;
-  --male-ink: #2d5566;
-  --female: #f2dcd7;
-  --female-ink: #7a3b37;
-  --sand: #ebe2d1;
-  --sand-ink: #6b5d48;
+  /* Blok hijau tua (kartu pembuka, kartu fokus di pohon); sama di dua mode */
+  --deep: #143f30;
+  --on-deep: #ffffff;
+  --on-deep-muted: #cfe0d7;
+  /* gold = teks/ikon kunyit tua, saffron = isian kunyit terang */
+  --gold: #7a4f0e;
+  --gold-soft: #fbf0dc;
+  --saffron: #f2c66d;
+  --on-saffron: #3d2805;
+  --link-spouse: #b7791f;
+  --link-line: #9db8ab;
+  --danger: #a1361f;
+  --danger-soft: #fbe4de;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --paper: #15120e;
-    --surface: #1e1a15;
-    --surface-2: #28221b;
-    --ink: #efe8dc;
-    --muted: #a99b88;
-    --line: #3a3229;
-    --primary: #74b18e;
-    --primary-hover: #88c1a0;
-    --primary-soft: #233629;
-    --on-primary: #0f1610;
-    --gold: #d8ae5e;
-    --gold-soft: #3a2f1a;
-    --danger: #e27b6b;
-    --danger-soft: #3b201b;
-    --male: #24373f;
-    --male-ink: #a9cbd9;
-    --female: #3e2927;
-    --female-ink: #ebb8b0;
-    --sand: #302a21;
-    --sand-ink: #cdbda3;
+    --paper: #0f1411;
+    --surface: #171f1a;
+    --surface-2: #202a24;
+    --ink: #e8eee9;
+    --muted: #9fb0a6;
+    --line: #2d3a33;
+    --primary: #7cc0a0;
+    --primary-hover: #96d0b4;
+    --primary-soft: #1c3328;
+    --on-primary: #0b1510;
+    --deep: #123528;
+    --on-deep: #ffffff;
+    --on-deep-muted: #b9d0c4;
+    --gold: #e6bd6c;
+    --gold-soft: #382b13;
+    --saffron: #e9bd62;
+    --on-saffron: #2b1c03;
+    --link-spouse: #d39b3c;
+    --link-line: #4f6d60;
+    --danger: #ec8a76;
+    --danger-soft: #3b1f19;
   }
 }
 
@@ -64,32 +69,24 @@
   --color-primary-hover: var(--primary-hover);
   --color-primary-soft: var(--primary-soft);
   --color-on-primary: var(--on-primary);
+  --color-deep: var(--deep);
+  --color-on-deep: var(--on-deep);
+  --color-on-deep-muted: var(--on-deep-muted);
   --color-gold: var(--gold);
   --color-gold-soft: var(--gold-soft);
+  --color-saffron: var(--saffron);
+  --color-on-saffron: var(--on-saffron);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
-  --color-male: var(--male);
-  --color-male-ink: var(--male-ink);
-  --color-female: var(--female);
-  --color-female-ink: var(--female-ink);
-  --color-sand: var(--sand);
-  --color-sand-ink: var(--sand-ink);
   --font-sans: var(--font-jakarta), system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-serif: var(--font-lora), Georgia, "Times New Roman", serif;
-  --shadow-soft: 0 1px 2px rgb(60 40 15 / 0.05), 0 4px 16px -4px rgb(60 40 15 / 0.08);
+  --shadow-soft: 0 1px 2px rgb(20 40 30 / 0.04), 0 4px 16px -6px rgb(20 40 30 / 0.08);
 }
 
 body {
   background-color: var(--paper);
-  background-image: radial-gradient(
-    ellipse 90% 50% at 50% -10%,
-    color-mix(in srgb, var(--gold-soft) 70%, transparent),
-    transparent 70%
-  );
-  background-repeat: no-repeat;
   color: var(--ink);
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--gold) 30%, transparent);
+  background: color-mix(in srgb, var(--saffron) 45%, transparent);
 }

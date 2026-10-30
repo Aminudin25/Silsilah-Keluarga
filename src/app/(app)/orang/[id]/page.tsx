@@ -2,18 +2,20 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { canEditPerson, getFamily, getPrivate, getViewer } from "@/lib/data";
-import { displayName, lifeSpan, relationsOf, UUID_RE } from "@/lib/family";
+import { displayName, generations, lifeSpan, relationsOf, UUID_RE } from "@/lib/family";
 import type { MarriageStatus, Person } from "@/lib/types";
 import { ActionForm } from "@/components/action-form";
 import { Icon, type IconName } from "@/components/icons";
 import { Field, inputClass, PersonFields } from "@/components/person-fields";
 import { PersonLink } from "@/components/person-link";
+import { PhotoForm } from "@/components/photo-form";
 import {
   Avatar,
   BackLink,
   Badge,
-  btnSecondary,
+  btnPrimary,
   cardClass,
+  GenBadge,
   Notice,
   Skeleton,
   UnverifiedBadge,
@@ -22,12 +24,14 @@ import {
   addChildAction,
   addSpouseAction,
   deletePersonAction,
+  removePhotoAction,
   updatePersonAction,
+  uploadPhotoAction,
 } from "../actions";
 
 export default function ProfilePage({ params }: PageProps<"/orang/[id]">) {
   return (
-    <main className="mx-auto max-w-3xl space-y-6 px-4 py-8 sm:px-6">
+    <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
       <BackLink href="/orang">Daftar orang</BackLink>
       <Suspense fallback={<Skeleton rows={4} />}>
         <Profile params={params} />
@@ -66,107 +70,145 @@ async function Profile({ params }: { params: PageProps<"/orang/[id]">["params"] 
   const isSuper = viewer.role === "super_admin";
   const spouseOptions: Person[] = rel.spouses.map((s) => s.person);
   const span = lifeSpan(person);
+  const gen = generations(family).get(person.id);
+  const hasPrivate = !!(priv?.birth_date || priv?.city || priv?.phone);
 
   return (
     <>
-      <header className={`${cardClass} relative overflow-hidden p-6 sm:p-8`}>
-        <div className="absolute inset-x-0 top-0 h-20 bg-linear-to-b from-gold-soft/70 to-transparent" />
-        <div className="relative flex flex-col items-center gap-4 text-center sm:flex-row sm:items-end sm:text-left">
-          <Avatar person={person} size="lg" />
+      <header className={`${cardClass} overflow-hidden`}>
+        <div
+          aria-hidden="true"
+          className="h-24 bg-deep bg-[repeating-linear-gradient(135deg,rgb(242_198_109/0.14)_0_2px,transparent_2px_18px)]"
+        />
+        <div className="flex flex-col items-center gap-4 px-6 pb-6 text-center sm:flex-row sm:items-end sm:px-8 sm:text-left">
+          <Avatar
+            person={person}
+            size="xl"
+            tone={gen === 1 ? "saffron" : "green"}
+            className="-mt-14 border-[6px] border-surface"
+          />
           <div className="min-w-0 flex-1 space-y-2">
             <div>
-              <h1 className="font-serif text-3xl font-semibold leading-tight tracking-tight">
+              <h1 className="text-3xl leading-tight font-extrabold tracking-tight">
                 {person.full_name}
               </h1>
               {person.nickname && (
                 <p className="text-muted">
-                  Dipanggil <span className="font-medium text-ink">{person.nickname}</span>
+                  Dipanggil <span className="font-semibold text-ink">{person.nickname}</span>
                 </p>
               )}
             </div>
             <div className="flex flex-wrap justify-center gap-1.5 sm:justify-start">
+              <GenBadge gen={gen} />
               {person.gender && (
                 <Badge>{person.gender === "L" ? "Laki-laki" : "Perempuan"}</Badge>
               )}
-              <Badge tone={person.is_living ? "green" : "sand"}>
+              <Badge tone={person.is_living ? "green" : "neutral"}>
                 {person.is_living ? "Masih hidup" : "Sudah wafat"}
               </Badge>
               {span && <Badge>{span}</Badge>}
               {!person.verified && <UnverifiedBadge />}
             </div>
           </div>
-          <Link href={`/pohon?fokus=${person.id}`} className={`${btnSecondary} shrink-0`}>
+          <Link href={`/pohon?fokus=${person.id}`} className={`${btnPrimary} shrink-0`}>
             <Icon name="tree" className="size-4" />
             Lihat di pohon
           </Link>
         </div>
       </header>
 
-      {(priv?.birth_date || priv?.city || priv?.phone || person.bio) && (
-        <section className="grid gap-4 sm:grid-cols-2">
-          {(priv?.birth_date || priv?.city || priv?.phone) && (
-            <div className={`${cardClass} space-y-3 p-5`}>
-              <h2 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.15em] text-gold">
+      <div className="flex flex-wrap items-start gap-6">
+        <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-6">
+          <section className={`${cardClass} space-y-3 p-6`}>
+            <h2 className="flex items-center gap-2 text-xl font-extrabold">
+              <Icon name="book" className="size-5 text-primary" />
+              Cerita singkat
+            </h2>
+            {person.bio ? (
+              <p className="leading-relaxed whitespace-pre-line">{person.bio}</p>
+            ) : (
+              <p className="text-sm text-muted">
+                Belum ada cerita.{canEdit && " Tambahkan lewat “Ubah data orang ini” di bawah."}
+              </p>
+            )}
+          </section>
+
+          <section className={`${cardClass} space-y-5 p-6`}>
+            <h2 className="flex items-center gap-2 text-xl font-extrabold">
+              <Icon name="users" className="size-5 text-primary" />
+              Keluarga
+            </h2>
+            <Relation title="Orang tua">
+              {rel.parents.map((p) => (
+                <PersonLink key={p.id} person={p} />
+              ))}
+            </Relation>
+            <Relation title="Pasangan">
+              {rel.spouses.map(({ person: s, marriage: m }) => (
+                <PersonLink
+                  key={m.id}
+                  person={s}
+                  note={[STATUS_LABEL[m.status], m.start_year ? `sejak ${m.start_year}` : null]
+                    .filter(Boolean)
+                    .join(", ")}
+                />
+              ))}
+            </Relation>
+            <Relation title="Anak">
+              {rel.children.map((p) => (
+                <PersonLink key={p.id} person={p} />
+              ))}
+            </Relation>
+            <Relation title="Saudara">
+              {rel.siblings.map((p) => (
+                <PersonLink key={p.id} person={p} />
+              ))}
+            </Relation>
+          </section>
+        </div>
+
+        <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-6">
+          <section className={`${cardClass} space-y-4 p-6`}>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-lg font-extrabold">Data pribadi</h2>
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-muted">
                 <Icon name="lock" className="size-3.5" />
-                Data pribadi
-              </h2>
-              <dl className="space-y-2.5 text-sm">
-                {priv.birth_date && (
-                  <InfoRow icon="calendar" label="Tanggal lahir" value={formatDate(priv.birth_date)} />
+                Hanya keluarga
+              </span>
+            </div>
+            {hasPrivate ? (
+              <dl className="space-y-3 text-sm">
+                {priv!.birth_date && (
+                  <InfoRow icon="calendar" label="Tanggal lahir" value={formatDate(priv!.birth_date)} />
                 )}
-                {priv.city && <InfoRow icon="mapPin" label="Kota / alamat" value={priv.city} />}
-                {priv.phone && <InfoRow icon="phone" label="Kontak" value={priv.phone} />}
+                {priv!.city && <InfoRow icon="mapPin" label="Kota / alamat" value={priv!.city} />}
+                {priv!.phone && <InfoRow icon="phone" label="Kontak" value={priv!.phone} />}
               </dl>
-            </div>
-          )}
-          {person.bio && (
-            <div className={`${cardClass} space-y-3 p-5`}>
-              <h2 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.15em] text-gold">
-                <Icon name="book" className="size-3.5" />
-                Catatan
+            ) : (
+              <p className="text-sm text-muted">Belum ada data pribadi yang bisa Anda lihat.</p>
+            )}
+          </section>
+
+          {canEdit && (
+            <section className={`${cardClass} space-y-4 p-6`}>
+              <h2 className="flex items-center gap-2 text-lg font-extrabold">
+                <Icon name="camera" className="size-5 text-primary" />
+                Foto
               </h2>
-              <p className="whitespace-pre-line font-serif leading-relaxed">{person.bio}</p>
-            </div>
+              <PhotoForm
+                upload={uploadPhotoAction.bind(null, id)}
+                remove={removePhotoAction.bind(null, id)}
+                hasPhoto={!!person.photo_path}
+              />
+            </section>
           )}
-        </section>
-      )}
-
-      <section className="grid gap-4 sm:grid-cols-2">
-        <Relation icon="users" title="Orang tua" count={rel.parents.length}>
-          {rel.parents.map((p) => (
-            <PersonLink key={p.id} person={p} />
-          ))}
-        </Relation>
-
-        <Relation icon="heart" title="Pasangan" count={rel.spouses.length}>
-          {rel.spouses.map(({ person: s, marriage: m }) => (
-            <PersonLink
-              key={m.id}
-              person={s}
-              note={[STATUS_LABEL[m.status], m.start_year ? `sejak ${m.start_year}` : null]
-                .filter(Boolean)
-                .join(", ")}
-            />
-          ))}
-        </Relation>
-
-        <Relation icon="sprout" title="Anak" count={rel.children.length}>
-          {rel.children.map((p) => (
-            <PersonLink key={p.id} person={p} />
-          ))}
-        </Relation>
-
-        <Relation icon="users" title="Saudara" count={rel.siblings.length}>
-          {rel.siblings.map((p) => (
-            <PersonLink key={p.id} person={p} />
-          ))}
-        </Relation>
-      </section>
+        </aside>
+      </div>
 
       {canEdit ? (
         <section className="space-y-3 pt-2">
           <div>
-            <h2 className="font-serif text-xl font-semibold">Kelola data</h2>
+            <h2 className="text-xl font-extrabold">Kelola data</h2>
             <p className="text-sm text-muted">Tambah keluarga atau perbaiki data {displayName(person)}.</p>
           </div>
 
@@ -259,30 +301,19 @@ function InfoRow({ icon, label, value }: { icon: IconName; label: string; value:
   );
 }
 
-function Relation({
-  icon,
-  title,
-  count,
-  children,
-}: {
-  icon: IconName;
-  title: string;
-  count: number;
-  children: React.ReactNode[];
-}) {
+function Relation({ title, children }: { title: string; children: React.ReactNode[] }) {
   return (
-    <div className={`${cardClass} space-y-3 p-4`}>
-      <h2 className="flex items-center gap-2 font-semibold">
-        <Icon name={icon} className="size-4 text-primary" />
+    <div className="space-y-2.5">
+      <h3 className="text-xs font-bold tracking-[0.1em] text-muted uppercase">
         {title}
-        {count > 0 && <span className="text-sm font-normal text-muted">({count})</span>}
-      </h2>
+        {children.length > 0 && ` (${children.length})`}
+      </h3>
       {children.length === 0 ? (
         <p className="rounded-xl border border-dashed border-line px-3 py-3 text-sm text-muted">
           Belum tercatat.
         </p>
       ) : (
-        <div className="space-y-2">{children}</div>
+        <div className="grid gap-2 sm:grid-cols-2">{children}</div>
       )}
     </div>
   );

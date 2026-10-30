@@ -1,4 +1,4 @@
-import { displayName, lifeSpan, type Family } from "./family.ts";
+import { displayName, generations, initials, lifeSpan, type Family } from "./family.ts";
 import type { MarriageStatus } from "./types.ts";
 
 /** Format data yang diminta library family-chart. */
@@ -11,6 +11,10 @@ export type TreeDatum = {
     span: string;
     verified: boolean;
     living: boolean;
+    /** tautan foto bertanda tangan, atau "" (kartu memakai inisial) */
+    photo: string;
+    initials: string;
+    gen: number;
     /** id pasangan -> keterangan pada garis pasangan ("cerai", dst.) */
     spouseNotes: Record<string, string>;
   };
@@ -121,6 +125,7 @@ export function toTreeData(family: Family): TreeDatum[] {
   }
 
   const gender = resolveGenders(family, spouses, coparents);
+  const gen = generations(family);
 
   return family.people.map((p) => ({
     id: p.id,
@@ -131,6 +136,9 @@ export function toTreeData(family: Family): TreeDatum[] {
       span: lifeSpan(p),
       verified: p.verified,
       living: p.is_living,
+      photo: p.photo_url ?? "",
+      initials: initials(p.full_name) || "?",
+      gen: gen.get(p.id) ?? 1,
       spouseNotes: notes.get(p.id) ?? {},
     },
     rels: {
@@ -144,18 +152,27 @@ export function toTreeData(family: Family): TreeDatum[] {
   }));
 }
 
+/** Hanya tautan http(s) yang boleh menjadi src gambar di kartu. */
+function safeImageUrl(url: string): string | null {
+  return /^https?:\/\//i.test(url) ? url : null;
+}
+
 /** Isi kartu pohon. Semua teks di-escape karena dipasang lewat innerHTML. */
-export function cardHtml(d: TreeDatum["data"], id: string): string {
-  const title = escapeHtml(d.name);
-  const nick = d.nickname ? `<div class="ft-nick">${escapeHtml(d.nickname)}</div>` : "";
-  const span = d.span ? `<div class="ft-span">${escapeHtml(d.span)}</div>` : "";
+export function cardHtml(d: TreeDatum["data"]): string {
+  const src = safeImageUrl(d.photo);
+  const avatar = src
+    ? `<img src="${escapeHtml(src)}" alt="" loading="lazy">`
+    : escapeHtml(d.initials);
+  const meta = [`Gen ${d.gen}`, d.span].filter(Boolean).join(" · ");
   const flag = d.verified ? "" : `<span class="ft-flag" title="Belum dipastikan benar">?</span>`;
   return `
-    <div class="card-inner card-rect ft-card ${d.living ? "" : "ft-gone"}">
+    <div class="card-inner card-rect ft-card ${d.living ? "" : "ft-gone"} ${d.gen === 1 ? "ft-elder" : ""}">
+      <span class="ft-avatar">${avatar}</span>
+      <span class="ft-text">
+        <span class="ft-name">${escapeHtml(d.name)}</span>
+        <span class="ft-meta">${escapeHtml(meta)}</span>
+      </span>
       ${flag}
-      <div class="ft-name">${title}</div>
-      ${nick}${span}
-      <a class="ft-open" data-profile href="/orang/${encodeURIComponent(id)}">Profil</a>
     </div>`;
 }
 

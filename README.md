@@ -34,7 +34,7 @@ Hanya **anon key** yang dipakai aplikasi. Jangan pernah menaruh `service_role` k
      <p>Kode berlaku 1 jam. Abaikan email ini jika Anda tidak memintanya.</p>
      ```
    Kode tidak terikat browser, jadi aman dibuka dari aplikasi email mana pun.
-4. **SQL Editor:** jalankan berurutan `supabase/migrations/0001_schema.sql`, lalu `0002_security.sql`.
+4. **SQL Editor:** jalankan berurutan `supabase/migrations/0001_schema.sql`, `0002_security.sql`, lalu `0003_photos.sql` (bucket foto privat + aturan aksesnya).
 5. **Authentication > Users > Add user:** buat akun Anda sendiri.
 6. **SQL Editor:** jalankan `supabase/seed/bootstrap_super_admin.sql` setelah mengganti emailnya.
 
@@ -75,5 +75,6 @@ Garis pasangan berlabel *cerai* bila statusnya cerai. Kartu bertanda **?** berar
 - `src/lib/` — logika murni (`family.ts`, `person-form.ts`, `tree-data.ts`) dan pemuat data (`data.ts`).
 - `src/components/family-tree.tsx` — komponen pohon (klien); `src/app/(app)/pohon/` — halamannya.
 - `src/app/(app)/orang/` — daftar, profil, dan Server Actions.
-- `supabase/migrations/` — skema, RLS, dan fungsi `add_child` / `add_spouse`.
+- `supabase/migrations/` — skema, RLS, fungsi `add_child` / `add_spouse`, dan bucket foto.
+- `src/components/photo-form.tsx`, `src/lib/photos.ts` — unggah foto profil (dipotong persegi dan dikecilkan di browser).
 - `supabase/tests/` — pengujian RLS.

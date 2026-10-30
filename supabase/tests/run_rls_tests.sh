@@ -11,6 +11,7 @@ $P -d postgres -c "drop database if exists $DB" -c "create database $DB" >/dev/n
 $P -d $DB -f 00_stub_supabase.sql >/dev/null
 $P -d $DB -f ../migrations/0001_schema.sql >/dev/null
 $P -d $DB -f ../migrations/0002_security.sql >/dev/null
+$P -d $DB -f ../migrations/0003_photos.sql >/dev/null
 $P -d $DB -f 01_data_fiktif.sql >/dev/null
 set +e
 
@@ -68,6 +69,18 @@ expect $A "alur tambah anak dengan orang tua kedua dalam cabang" "select add_chi
 select count(*) from parent_child where child_id = :'nid';" 2
 expect $SELF "member tidak bisa upsert data privat orang lain" "insert into person_private(person_id, city) values ('$CUCU2A', 'x') on conflict (person_id) do update set city = excluded.city;" ERROR
 expect $S "super admin menambah orang pertama + data privat langsung" "$(cnt "insert into person(full_name, created_by) values ('Mbah Baru', '$S')")" 1
+
+# --- foto (storage.objects, bucket photos) ---
+$P -d $DB -c "insert into storage.objects(bucket_id, name) values ('photos', '$CUCU1A/contoh.webp');" >/dev/null
+put() { echo "insert into storage.objects(bucket_id, name) values ('photos', '$1/foto.webp');"; }
+expect $A "admin unggah foto orang di cabangnya"        "$(cnt "insert into storage.objects(bucket_id, name) values ('photos', '$CUCU1A/a.webp')")" 1
+expect $A "admin unggah foto orang lain cabang ditolak" "$(put $ANAK2)" ERROR
+expect $A "admin unggah ke folder bukan uuid ditolak"   "insert into storage.objects(bucket_id, name) values ('photos', 'lain/a.webp');" ERROR
+expect $M "member unggah foto ditolak"                  "$(put $CUCU1A)" ERROR
+expect $S "super admin unggah foto siapa saja"          "$(cnt "insert into storage.objects(bucket_id, name) values ('photos', '$ANAK2/a.webp')")" 1
+expect $M "member melihat foto"                         "select count(*) from storage.objects;" 1
+expect $A "admin hapus foto lain cabang (0 baris)"      "$(cnt "delete from storage.objects where name like '$ANAK2/%'")" 0
+expect $X "akun tanpa profile tidak melihat foto"       "select count(*) from storage.objects;" 0
 
 # anon
 for sql in "select count(*) from person;" "select add_child('$CUCU1A','X');"; do

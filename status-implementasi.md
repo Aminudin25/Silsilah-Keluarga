@@ -6,10 +6,12 @@ Repo: github.com/Aminudin25/Silsilah-Keluarga (branch `main`). Rencana dan keput
 - **Fase 0 — fondasi:** Next.js 16 + TypeScript + Tailwind, login dengan kode email (bukan tautan), skema Supabase, RLS, fungsi `add_child` / `add_spouse`, super admin.
 - **Fase 1 — input data:** `/orang` (daftar + pencarian), `/orang/baru` (khusus super admin), `/orang/[id]` (profil, tambah anak/pasangan, ubah, hapus).
 - **Fase 2 — pohon:** `/pohon` dengan library `family-chart`; fokus ke satu orang, generasi atas/bawah bisa diatur, tema terang/gelap.
+- **Desain "Arsip Hijau":** semua halaman mengikuti desain kanvas (hijau tua + kunyit, Plus Jakarta Sans); label generasi di daftar, profil, dan pohon; panel ringkas orang fokus di samping pohon.
+- **Foto profil (awal Fase 3):** unggah/ganti/hapus foto di profil (admin cabangnya), tampil di pohon, daftar, profil, dan beranda. Bucket `photos` privat; tautan bertanda tangan 1 jam. Perlu menjalankan `0003_photos.sql` di Supabase.
 
 ## Pengujian
-- `npm test`: 28 tes logika (relasi, validasi form, adaptor pohon, fokus bawaan).
-- `supabase/tests/run_rls_tests.sh`: 29 tes RLS dan alur Server Actions di Postgres lokal.
+- `npm test`: 38 tes logika (relasi, generasi, validasi form, adaptor pohon dan kartu berfoto, fokus bawaan).
+- `supabase/tests/run_rls_tests.sh`: 37 tes RLS, alur Server Actions, dan akses foto di Postgres lokal.
 - Render pohon diuji di Chromium (HP dan laptop, terang dan gelap). Belum diuji terhadap Supabase sungguhan dari sandbox Claude; diuji langsung oleh user.
 
 ## Hal yang perlu diingat
@@ -21,6 +23,6 @@ Repo: github.com/Aminudin25/Silsilah-Keluarga (branch `main`). Rencana dan keput
 - Penghapusan orang bersifat permanen dan hanya untuk super admin.
 
 ## Berikutnya
-- **Fase 3:** galeri foto dan cerita keluarga (butuh Supabase Storage, bucket privat, tag orang).
+- **Fase 3 (sisa):** galeri foto bersama dan cerita keluarga (butuh Supabase Storage, bucket privat, tag orang).
 - **Fase 4:** rilis (deploy Vercel, tambah URL produksi di Supabase Redirect URLs dan Site URL, cadangan data, uji di HP).
 - Kemungkinan tambahan: form kelola admin cabang, ekspor/cadangan JSON, cetak/unduh pohon.

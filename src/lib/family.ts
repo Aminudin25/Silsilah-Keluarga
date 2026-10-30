@@ -122,6 +122,82 @@ export function familyStats(family: Family) {
   };
 }
 
+/**
+ * Nomor generasi setiap orang: leluhur tanpa orang tua = 1, anak = orang tua
+ * tertua + 1. Menantu (tanpa orang tua tercatat) ikut generasi pasangannya.
+ */
+export function generations(family: Family): Map<string, number> {
+  const parentsOf = new Map<string, string[]>();
+  for (const r of family.parentChild) {
+    parentsOf.set(r.child_id, [...(parentsOf.get(r.child_id) ?? []), r.parent_id]);
+  }
+  const spousesOf = new Map<string, string[]>();
+  for (const m of family.marriages) {
+    spousesOf.set(m.person_a, [...(spousesOf.get(m.person_a) ?? []), m.person_b]);
+    spousesOf.set(m.person_b, [...(spousesOf.get(m.person_b) ?? []), m.person_a]);
+  }
+
+  const gen = new Map<string, number>();
+  const visiting = new Set<string>();
+  const byParents = (id: string): number => {
+    const known = gen.get(id);
+    if (known !== undefined) return known;
+    const parents = parentsOf.get(id) ?? [];
+    if (parents.length === 0 || visiting.has(id)) return 1; // siklus: berhenti
+    visiting.add(id);
+    const g = 1 + Math.max(...parents.map(byParents));
+    visiting.delete(id);
+    gen.set(id, g);
+    return g;
+  };
+
+  for (const p of family.people) {
+    if (parentsOf.has(p.id)) {
+      byParents(p.id);
+      continue;
+    }
+    const linked = (spousesOf.get(p.id) ?? []).filter((s) => parentsOf.has(s));
+    gen.set(p.id, linked.length > 0 ? Math.min(...linked.map(byParents)) : 1);
+  }
+  return gen;
+}
+
+/** Orang yang paling baru dicatat (butuh created_at). */
+export function recentlyAdded(family: Family, limit = 5): Person[] {
+  return family.people
+    .filter((p) => p.created_at)
+    .sort((a, b) => b.created_at!.localeCompare(a.created_at!))
+    .slice(0, limit);
+}
+
+/** Keterangan singkat hubungan: "Anak dari A & B" atau "Pasangan dari C". */
+export function relationLine(family: Family, id: string): string {
+  const rel = relationsOf(family, id);
+  if (rel.parents.length > 0) {
+    return `Anak dari ${rel.parents.map((p) => p.full_name).join(" & ")}`;
+  }
+  if (rel.spouses.length > 0) return `Pasangan dari ${rel.spouses[0].person.full_name}`;
+  return "";
+}
+
+/** Data yang belum dipastikan, beserta hal pertama yang perlu dilengkapi. */
+export function needsAttention(
+  family: Family,
+  limit = 4,
+): { person: Person; reason: string }[] {
+  return family.people
+    .filter((p) => !p.verified)
+    .map((p) => ({
+      person: p,
+      reason: !p.is_living && !p.death_date
+        ? "Tanggal wafat belum diketahui"
+        : !p.birth_year
+          ? "Tahun lahir belum diisi"
+          : "Data belum dipastikan benar",
+    }))
+    .slice(0, limit);
+}
+
 export const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
