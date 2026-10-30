@@ -37,6 +37,17 @@ export function lifeSpan(p: Person): string {
   return `${by ?? "?"} – ${dy ?? "?"}`;
 }
 
+/**
+ * Nama dengan sebutan untuk yang sudah wafat: "Alm." (laki-laki atau tidak
+ * diketahui) dan "Almh." (perempuan). Tidak digandakan bila nama sudah
+ * diawali Alm/Almh/Almarhum/Almarhumah.
+ */
+export function memorialName(p: Pick<Person, "full_name" | "is_living" | "gender">): string {
+  const name = p.full_name.trim();
+  if (p.is_living || /^alm(h|arhum(ah)?)?\.?(\s|$)/i.test(name)) return name;
+  return `${p.gender === "P" ? "Almh." : "Alm."} ${name}`;
+}
+
 export function sortByBirth(people: Person[]): Person[] {
   return [...people].sort((a, b) => {
     if (a.birth_year !== b.birth_year) {

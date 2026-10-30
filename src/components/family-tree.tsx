@@ -10,8 +10,8 @@ import { Icon } from "./icons";
 import { Avatar, btnPrimary, btnSecondary, cardClass, GenBadge, inputClass } from "./ui";
 
 // Harus sama dengan ukuran .ft-card di family-tree.css
-const CARD_W = 220;
-const CARD_H = 68;
+const CARD_W = 140;
+const CARD_H = 136;
 
 type Chart = ReturnType<typeof f3.createChart>;
 
@@ -19,6 +19,8 @@ type Chart = ReturnType<typeof f3.createChart>;
 export type PersonSummary = {
   id: string;
   full_name: string;
+  /** nama dengan Alm./Almh. bila sudah wafat */
+  title: string;
   label: string;
   sub: string;
   is_living: boolean;
@@ -62,8 +64,8 @@ export function FamilyTree({
     const chart = f3.createChart(el, data);
     chart
       .setTransitionTime(450)
-      .setCardXSpacing(CARD_W + 40)
-      .setCardYSpacing(CARD_H + 64)
+      .setCardXSpacing(CARD_W + 24)
+      .setCardYSpacing(CARD_H + 48)
       .setShowSiblingsOfMain(true)
       .setSingleParentEmptyCard(false)
       .setAncestryDepth(3)
@@ -129,7 +131,7 @@ export function FamilyTree({
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <p className="text-sm font-semibold text-muted">Fokus pada</p>
-          <h1 className="truncate text-3xl font-extrabold tracking-tight">{focus?.full_name}</h1>
+          <h1 className="truncate text-3xl font-extrabold tracking-tight">{focus?.title}</h1>
         </div>
         <div className="flex flex-wrap items-end gap-2">
           <label className="w-full space-y-1 sm:w-64">
@@ -196,7 +198,7 @@ export function FamilyTree({
               <div className="flex items-center gap-3">
                 <Avatar person={focus} size="lg" tone={focus.gen === 1 ? "saffron" : "green"} />
                 <div className="min-w-0">
-                  <p className="truncate text-lg font-extrabold">{focus.full_name}</p>
+                  <p className="truncate text-lg font-extrabold">{focus.title}</p>
                   {focus.sub && <p className="text-sm text-muted">{focus.sub}</p>}
                 </div>
               </div>

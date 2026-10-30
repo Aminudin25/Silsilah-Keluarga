@@ -81,7 +81,7 @@ test("semua id di rels menunjuk ke orang yang ada", () => {
 
 test("escapeHtml dan kartu tidak meloloskan HTML dari nama", () => {
   assert.equal(escapeHtml(`<img src=x onerror="a()">&'`), "&lt;img src=x onerror=&quot;a()&quot;&gt;&amp;&#39;");
-  const evil = { ...get("c-anak").data, name: `<script>alert(1)</script>`, nickname: `"><b>x</b>` };
+  const evil = { ...get("c-anak").data, title: `<script>alert(1)</script>`, span: `"><b>x</b>` };
   const html = cardHtml(evil);
   assert.ok(!html.includes("<script>"));
   assert.ok(!html.includes("<b>x</b>"));
@@ -98,11 +98,20 @@ test("kartu memakai foto bila ada, selain itu inisial; tautan selain http ditola
   assert.ok(!cardHtml({ ...base, photo: "javascript:alert(1)" }).includes("<img"));
 });
 
-test("kartu menyebut generasi; leluhur paling atas diberi kelas sesepuh", () => {
+test("kartu bulat: nama di atas, lingkaran, tahun di bawah; leluhur diberi kelas sesepuh", () => {
   const mbah = get("a-mbah").data;
   assert.equal(mbah.gen, 1);
-  assert.ok(cardHtml(mbah).includes("ft-elder"));
-  assert.ok(cardHtml(get("c-anak").data).includes(`Gen ${get("c-anak").data.gen}`));
+  const html = cardHtml(mbah);
+  assert.ok(html.includes("ft-elder"));
+  const order = ["ft-name", "ft-avatar", "ft-years"].map((c) => html.indexOf(`class="${c}"`));
+  assert.ok(order.every((i) => i >= 0) && order[0] < order[1] && order[1] < order[2]);
+});
+
+test("kartu orang wafat diawali Alm./Almh., tahun lahir–wafat di bawah", () => {
+  const base = get("c-anak").data;
+  const html = cardHtml({ ...base, title: "Alm. Budi", span: "1940 – 2001" });
+  assert.ok(html.includes('<span class="ft-name">Alm. Budi</span>'));
+  assert.ok(html.includes('<span class="ft-years">1940 – 2001</span>'));
 });
 
 test("kartu orang yang belum dicek diberi penanda, yang wafat diberi kelas khusus", () => {

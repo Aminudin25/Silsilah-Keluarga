@@ -6,6 +6,7 @@ import {
   displayName,
   generations,
   lifeSpan,
+  memorialName,
   relationsOf,
   UUID_RE,
 } from "@/lib/family";
@@ -72,6 +73,7 @@ async function Tree({
     return {
       id: p.id,
       full_name: p.full_name,
+      title: memorialName(p),
       label: `${displayName(p)} ${lifeSpan(p)}`.trim(),
       sub: [
         p.gender === "L" ? "Laki-laki" : p.gender === "P" ? "Perempuan" : null,

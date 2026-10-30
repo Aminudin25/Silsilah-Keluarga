@@ -1,4 +1,11 @@
-import { displayName, generations, initials, lifeSpan, type Family } from "./family.ts";
+import {
+  displayName,
+  generations,
+  initials,
+  lifeSpan,
+  memorialName,
+  type Family,
+} from "./family.ts";
 import type { MarriageStatus } from "./types.ts";
 
 /** Format data yang diminta library family-chart. */
@@ -8,6 +15,9 @@ export type TreeDatum = {
     gender: "M" | "F";
     name: string;
     nickname: string;
+    /** nama untuk kartu, dengan "Alm."/"Almh." bila sudah wafat */
+    title: string;
+    /** tahun lahir – wafat di bawah lingkaran ("" bila tidak diketahui) */
     span: string;
     verified: boolean;
     living: boolean;
@@ -133,7 +143,8 @@ export function toTreeData(family: Family): TreeDatum[] {
       gender: gender.get(p.id) ?? "M",
       name: p.full_name,
       nickname: p.nickname ?? "",
-      span: lifeSpan(p),
+      title: memorialName(p),
+      span: p.is_living || p.birth_year || p.death_date ? lifeSpan(p) : "",
       verified: p.verified,
       living: p.is_living,
       photo: p.photo_url ?? "",
@@ -163,16 +174,12 @@ export function cardHtml(d: TreeDatum["data"]): string {
   const avatar = src
     ? `<img src="${escapeHtml(src)}" alt="" loading="lazy">`
     : escapeHtml(d.initials);
-  const meta = [`Gen ${d.gen}`, d.span].filter(Boolean).join(" · ");
   const flag = d.verified ? "" : `<span class="ft-flag" title="Belum dipastikan benar">?</span>`;
   return `
-    <div class="card-inner card-rect ft-card ${d.living ? "" : "ft-gone"} ${d.gen === 1 ? "ft-elder" : ""}">
-      <span class="ft-avatar">${avatar}</span>
-      <span class="ft-text">
-        <span class="ft-name">${escapeHtml(d.name)}</span>
-        <span class="ft-meta">${escapeHtml(meta)}</span>
-      </span>
-      ${flag}
+    <div class="card-inner ft-card ${d.living ? "" : "ft-gone"} ${d.gen === 1 ? "ft-elder" : ""}">
+      <span class="ft-name">${escapeHtml(d.title)}</span>
+      <span class="ft-avatar">${avatar}${flag}</span>
+      <span class="ft-years">${escapeHtml(d.span)}</span>
     </div>`;
 }
 

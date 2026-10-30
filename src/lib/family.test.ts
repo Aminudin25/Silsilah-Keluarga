@@ -7,6 +7,7 @@ import {
   familyStats,
   generations,
   initials,
+  memorialName,
   needsAttention,
   recentlyAdded,
   relationLine,
@@ -269,4 +270,15 @@ test("defaultOtherParent: satu pasangan, atau satu-satunya yang masih menikah", 
     marriage: { ...s.marriage, status: "married" as const },
   }));
   assert.equal(defaultOtherParent(duaMenikah), null);
+});
+
+test("sebutan Alm./Almh. untuk yang sudah wafat, tanpa digandakan", () => {
+  const p = (full_name: string, x: Partial<Person> = {}) => person("x", full_name, x);
+  assert.equal(memorialName(p("Karto", { is_living: false, gender: "L" })), "Alm. Karto");
+  assert.equal(memorialName(p("Sumirah", { is_living: false, gender: "P" })), "Almh. Sumirah");
+  assert.equal(memorialName(p("Tanpa Gender", { is_living: false })), "Alm. Tanpa Gender");
+  assert.equal(memorialName(p("Rina", { gender: "P" })), "Rina");
+  assert.equal(memorialName(p("Alm. Karto", { is_living: false })), "Alm. Karto");
+  assert.equal(memorialName(p("Almarhumah Siti", { is_living: false, gender: "P" })), "Almarhumah Siti");
+  assert.equal(memorialName(p("Almira", { is_living: false, gender: "P" })), "Almh. Almira");
 });
