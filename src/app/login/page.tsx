@@ -29,8 +29,13 @@ export default function LoginPage() {
     const supabase = createClient();
     const { error: err } = await supabase.auth.signInWithOtp({
       email: email.trim(),
-      // Hanya akun yang sudah diundang admin yang boleh masuk
-      options: { shouldCreateUser: false },
+      options: {
+        // Hanya akun yang sudah diundang admin yang boleh masuk
+        shouldCreateUser: false,
+        // Cadangan bila email berisi tautan (templat bawaan Supabase):
+        // tautan hanya valid di browser yang sama dengan yang meminta.
+        emailRedirectTo: `${window.location.origin}/auth/callback`,
+      },
     });
 
     setLoading(false);
@@ -99,7 +104,8 @@ export default function LoginPage() {
           <form onSubmit={verifyCode} className="space-y-4">
             <p className="text-sm opacity-70">
               Kami mengirim kode ke <strong>{email}</strong>. Masukkan kode itu
-              di bawah. Periksa juga folder spam.
+              di bawah. Periksa juga folder spam. Jika email hanya berisi
+              tautan, klik tautan itu di browser yang sama dengan halaman ini.
             </p>
             <input
               inputMode="numeric"
