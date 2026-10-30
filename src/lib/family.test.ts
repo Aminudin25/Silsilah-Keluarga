@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   defaultFocus,
+  defaultOtherParent,
   displayName,
   familyStats,
   generations,
@@ -12,6 +13,7 @@ import {
   lifeSpan,
   relationsOf,
   searchPeople,
+  singleParentChildren,
   sortByBirth,
   type Family,
 } from "./family.ts";
@@ -207,4 +209,64 @@ test("perlu dilengkapi: hanya yang belum dicek, dengan alasan pertama", () => {
   assert.equal(reason.istri, "Tanggal wafat belum diketahui");
   assert.equal(reason.a1, "Data belum dipastikan benar");
   assert.equal(items.length, family.people.length); // semua contoh belum dicek
+});
+
+// Kasus nyata: anak ditambahkan dari profil ayah dan dari profil ibu tanpa
+// memilih "orang tua satunya", jadi tiap anak hanya punya satu orang tua.
+const atmo: Family = {
+  people: [
+    person("atmo", "Atmodimedjo", { gender: "L" }),
+    person("adm", "Adminah", { gender: "P" }),
+    person("k1", "Anak Lewat Ayah", { birth_year: 1950 }),
+    person("k2", "Anak Lewat Ibu", { birth_year: 1945 }),
+    person("k3", "Anak Lengkap", { birth_year: 1955 }),
+    person("lain", "Orang Lain"),
+    person("k4", "Anak Orang Lain"),
+  ],
+  parentChild: [
+    { parent_id: "atmo", child_id: "k1" },
+    { parent_id: "adm", child_id: "k2" },
+    { parent_id: "atmo", child_id: "k3" },
+    { parent_id: "adm", child_id: "k3" },
+    { parent_id: "lain", child_id: "k4" },
+  ],
+  marriages: [
+    { id: "m", person_a: "atmo", person_b: "adm", status: "married", start_year: null, end_year: null },
+  ],
+};
+
+test("singleParentChildren: anak yang baru tersambung ke salah satu pasangan", () => {
+  const fromAtmo = singleParentChildren(atmo, "atmo");
+  assert.equal(fromAtmo.length, 1);
+  assert.equal(fromAtmo[0].spouse.id, "adm");
+  // urut dari yang tertua; anak lengkap dan anak orang lain tidak ikut
+  assert.deepEqual(fromAtmo[0].children.map((p) => p.id), ["k2", "k1"]);
+  assert.deepEqual(
+    singleParentChildren(atmo, "adm")[0].children.map((p) => p.id),
+    ["k2", "k1"],
+  );
+});
+
+test("singleParentChildren: kosong bila tidak punya pasangan atau semua anak lengkap", () => {
+  assert.deepEqual(singleParentChildren(atmo, "lain"), []);
+  const lengkap: Family = {
+    ...atmo,
+    parentChild: [
+      { parent_id: "atmo", child_id: "k3" },
+      { parent_id: "adm", child_id: "k3" },
+    ],
+  };
+  assert.deepEqual(singleParentChildren(lengkap, "atmo"), []);
+});
+
+test("defaultOtherParent: satu pasangan, atau satu-satunya yang masih menikah", () => {
+  assert.equal(defaultOtherParent(relationsOf(atmo, "atmo").spouses), "adm");
+  assert.equal(defaultOtherParent([]), null);
+  // Mbah punya dua istri: satu ditinggal wafat, satu masih menikah
+  assert.equal(defaultOtherParent(relationsOf(family, "mbah").spouses), "istri2");
+  const duaMenikah = relationsOf(family, "mbah").spouses.map((s) => ({
+    ...s,
+    marriage: { ...s.marriage, status: "married" as const },
+  }));
+  assert.equal(defaultOtherParent(duaMenikah), null);
 });

@@ -39,6 +39,8 @@ function explain(err: { code?: string; message: string }): string {
     return "Ditolak: orang ini berada di luar cabang yang Anda kelola.";
   }
   if (err.code === "23505") return "Data itu sudah tercatat.";
+  // raise exception dari fungsi database kita: pesannya sudah untuk pengguna
+  if (err.code === "P0001") return err.message;
   return `Gagal menyimpan: ${err.message}`;
 }
 
@@ -136,7 +138,9 @@ export async function addChildAction(
 
   const extraErr = await saveExtras(actor.supabase, newId, parsed);
   revalidatePath(`/orang/${parentId}`);
+  if (otherParent) revalidatePath(`/orang/${otherParent}`);
   revalidatePath("/orang");
+  revalidatePath("/pohon");
   if (extraErr) return { error: extraErr };
   return { ok: `${parsed.person.full_name} ditambahkan sebagai anak.` };
 }
@@ -214,6 +218,56 @@ export async function updatePersonAction(
   const privErr = await savePrivate(actor.supabase, personId, parsed);
   if (privErr) return { error: privErr };
   return done([`/orang/${personId}`, "/orang"], "Perubahan disimpan.");
+}
+
+/**
+ * Jadikan anak yang baru tercatat pada salah satu pasangan sebagai anak
+ * bersama: tiap anak yang dicentang disambungkan ke orang tua yang belum.
+ */
+export async function linkSharedChildrenAction(
+  personId: string,
+  spouseId: string,
+  _prev: ActionState,
+  fd: FormData,
+): Promise<ActionState> {
+  const actor = await getActor();
+  if (!actor || !UUID_RE.test(personId) || !UUID_RE.test(spouseId)) return DENIED;
+
+  const childIds = [
+    ...new Set(fd.getAll("child").filter((v): v is string => typeof v === "string" && UUID_RE.test(v))),
+  ];
+  if (childIds.length === 0) return { error: "Centang minimal satu anak." };
+
+  // Baca ulang dari database: halaman bisa sudah basi.
+  const { data: rows, error: readErr } = await actor.supabase
+    .from("parent_child")
+    .select("parent_id, child_id")
+    .in("child_id", childIds);
+  if (readErr) return { error: explain(readErr) };
+
+  let linked = 0;
+  for (const child of childIds) {
+    const parents = (rows ?? []).filter((r) => r.child_id === child).map((r) => r.parent_id);
+    const hasMe = parents.includes(personId);
+    const hasSpouse = parents.includes(spouseId);
+    if (hasMe === hasSpouse) continue; // sudah lengkap, atau bukan anak pasangan ini
+    const { error } = await actor.supabase.rpc("add_parent", {
+      p_child: child,
+      p_parent: hasMe ? spouseId : personId,
+    });
+    if (error) {
+      return {
+        error: `${explain(error)}${linked ? ` (${linked} anak sudah tersambung sebelumnya.)` : ""}`,
+      };
+    }
+    linked++;
+  }
+
+  if (linked === 0) return { error: "Anak yang dipilih sudah tersambung ke keduanya." };
+  return done(
+    [`/orang/${personId}`, `/orang/${spouseId}`, ...childIds.map((c) => `/orang/${c}`), "/orang", "/pohon", "/"],
+    `${linked} anak kini tercatat sebagai anak bersama.`,
+  );
 }
 
 /** Foto lama di storage; kosong bila tidak ada atau tidak terlihat. */

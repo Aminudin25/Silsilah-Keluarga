@@ -8,10 +8,11 @@ Repo: github.com/Aminudin25/Silsilah-Keluarga (branch `main`). Rencana dan keput
 - **Fase 2 — pohon:** `/pohon` dengan library `family-chart`; fokus ke satu orang, generasi atas/bawah bisa diatur, tema terang/gelap.
 - **Desain "Arsip Hijau":** semua halaman mengikuti desain kanvas (hijau tua + kunyit, Plus Jakarta Sans); label generasi di daftar, profil, dan pohon; panel ringkas orang fokus di samping pohon.
 - **Foto profil (awal Fase 3):** unggah/ganti/hapus foto di profil (admin cabangnya), tampil di pohon, daftar, profil, dan beranda. Bucket `photos` privat; tautan bertanda tangan 1 jam. Perlu menjalankan `0003_photos.sql` di Supabase.
+- **Anak bersama:** form tambah anak otomatis memilih pasangan sebagai orang tua satunya; profil menampilkan anak yang baru tersambung ke salah satu pasangan dengan tombol "Jadikan anak bersama" (fungsi `add_parent`, `0004_add_parent.sql`).
 
 ## Pengujian
-- `npm test`: 38 tes logika (relasi, generasi, validasi form, adaptor pohon dan kartu berfoto, fokus bawaan).
-- `supabase/tests/run_rls_tests.sh`: 37 tes RLS, alur Server Actions, dan akses foto di Postgres lokal.
+- `npm test`: 41 tes logika (relasi, generasi, anak bersama, validasi form, adaptor pohon dan kartu berfoto, fokus bawaan).
+- `supabase/tests/run_rls_tests.sh`: 45 tes RLS, alur Server Actions, `add_parent`, dan akses foto di Postgres lokal (bisa dijalankan di Windows lewat Git Bash dengan Postgres dari scoop).
 - Render pohon diuji di Chromium (HP dan laptop, terang dan gelap). Belum diuji terhadap Supabase sungguhan dari sandbox Claude; diuji langsung oleh user.
 
 ## Hal yang perlu diingat

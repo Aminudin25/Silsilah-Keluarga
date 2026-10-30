@@ -2,7 +2,15 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { canEditPerson, getFamily, getPrivate, getViewer } from "@/lib/data";
-import { displayName, generations, lifeSpan, relationsOf, UUID_RE } from "@/lib/family";
+import {
+  defaultOtherParent,
+  displayName,
+  generations,
+  lifeSpan,
+  relationsOf,
+  singleParentChildren,
+  UUID_RE,
+} from "@/lib/family";
 import type { MarriageStatus, Person } from "@/lib/types";
 import { ActionForm } from "@/components/action-form";
 import { Icon, type IconName } from "@/components/icons";
@@ -24,6 +32,7 @@ import {
   addChildAction,
   addSpouseAction,
   deletePersonAction,
+  linkSharedChildrenAction,
   removePhotoAction,
   updatePersonAction,
   uploadPhotoAction,
@@ -72,6 +81,8 @@ async function Profile({ params }: { params: PageProps<"/orang/[id]">["params"] 
   const span = lifeSpan(person);
   const gen = generations(family).get(person.id);
   const hasPrivate = !!(priv?.birth_date || priv?.city || priv?.phone);
+  const unshared = canEdit ? singleParentChildren(family, id) : [];
+  const myChildIds = new Set(rel.children.map((c) => c.id));
 
   return (
     <>
@@ -138,6 +149,48 @@ async function Profile({ params }: { params: PageProps<"/orang/[id]">["params"] 
               <Icon name="users" className="size-5 text-primary" />
               Keluarga
             </h2>
+            {unshared.map(({ spouse, children }) => (
+              <div
+                key={spouse.id}
+                className="space-y-3 rounded-2xl border border-gold/30 bg-gold-soft p-4"
+              >
+                <div className="flex items-start gap-3">
+                  <Icon name="help" className="mt-0.5 size-5 text-gold" />
+                  <p className="text-sm">
+                    Anak berikut baru tercatat sebagai anak <strong>salah satu</strong> dari{" "}
+                    {person.full_name} dan {spouse.full_name}, jadi di pohon garisnya hanya
+                    turun dari satu orang tua. Centang yang merupakan anak mereka berdua.
+                  </p>
+                </div>
+                <ActionForm
+                  action={linkSharedChildrenAction.bind(null, id, spouse.id)}
+                  submitLabel={`Jadikan anak ${person.full_name} & ${spouse.full_name}`}
+                >
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {children.map((c) => (
+                      <label
+                        key={c.id}
+                        className="flex cursor-pointer items-center gap-3 rounded-xl border border-line bg-surface px-3 py-2.5"
+                      >
+                        <input
+                          type="checkbox"
+                          name="child"
+                          value={c.id}
+                          defaultChecked
+                          className="size-5 shrink-0 accent-primary"
+                        />
+                        <span className="min-w-0 text-sm">
+                          <span className="block truncate font-semibold">{c.full_name}</span>
+                          <span className="block truncate text-xs text-muted">
+                            sekarang: anak {myChildIds.has(c.id) ? person.full_name : spouse.full_name}
+                          </span>
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </ActionForm>
+              </div>
+            ))}
             <Relation title="Orang tua">
               {rel.parents.map((p) => (
                 <PersonLink key={p.id} person={p} />
@@ -215,8 +268,19 @@ async function Profile({ params }: { params: PageProps<"/orang/[id]">["params"] 
           <Panel icon="userPlus" title="Tambah anak">
             <ActionForm action={addChildAction.bind(null, id)} submitLabel="Tambah anak">
               {spouseOptions.length > 0 && (
-                <Field label="Orang tua satunya" hint="Pilih pasangan yang menjadi orang tua lainnya.">
-                  <select name="other_parent" defaultValue="" className={inputClass}>
+                <Field
+                  label="Orang tua satunya (ayah/ibu anak ini)"
+                  hint={
+                    defaultOtherParent(rel.spouses)
+                      ? "Sudah dipilihkan pasangannya. Pilih “Tidak dicatat” hanya bila anak ini dari hubungan lain."
+                      : "Pilih pasangan yang menjadi orang tua lainnya, supaya anak tersambung ke keduanya."
+                  }
+                >
+                  <select
+                    name="other_parent"
+                    defaultValue={defaultOtherParent(rel.spouses) ?? ""}
+                    className={inputClass}
+                  >
                     <option value="">Tidak dicatat</option>
                     {spouseOptions.map((s) => (
                       <option key={s.id} value={s.id}>

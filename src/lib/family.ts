@@ -81,6 +81,49 @@ export function relationsOf(family: Family, id: string) {
   };
 }
 
+type SpouseRel = ReturnType<typeof relationsOf>["spouses"][number];
+
+/**
+ * Pilihan bawaan "orang tua satunya" saat menambah anak: satu-satunya
+ * pasangan, atau satu-satunya yang masih berstatus menikah. Selain itu
+ * kosong supaya pengguna memilih sendiri.
+ */
+export function defaultOtherParent(spouses: SpouseRel[]): string | null {
+  if (spouses.length === 1) return spouses[0].person.id;
+  const married = spouses.filter((s) => s.marriage.status === "married");
+  return married.length === 1 ? married[0].person.id : null;
+}
+
+/**
+ * Per pasangan: anak yang baru tercatat pada SALAH SATU dari orang ini atau
+ * pasangannya (orang tuanya hanya satu). Biasanya anak bersama yang
+ * ditambahkan tanpa memilih orang tua satunya; bisa juga anak tiri, jadi
+ * pengguna yang memutuskan.
+ */
+export function singleParentChildren(
+  family: Family,
+  id: string,
+): { spouse: Person; children: Person[] }[] {
+  const byId = new Map(family.people.map((p) => [p.id, p]));
+  const parentsOf = new Map<string, string[]>();
+  for (const r of family.parentChild) {
+    parentsOf.set(r.child_id, [...(parentsOf.get(r.child_id) ?? []), r.parent_id]);
+  }
+  const onlyChildOf = (parentId: string) =>
+    [...parentsOf]
+      .filter(([, parents]) => parents.length === 1 && parents[0] === parentId)
+      .map(([child]) => byId.get(child))
+      .filter((p): p is Person => !!p);
+
+  const mine = onlyChildOf(id);
+  return relationsOf(family, id)
+    .spouses.map(({ person: spouse }) => ({
+      spouse,
+      children: sortByBirth([...mine, ...onlyChildOf(spouse.id)]),
+    }))
+    .filter((g) => g.children.length > 0);
+}
+
 /** Pencarian nama: semua kata harus muncul di nama lengkap atau panggilan. */
 export function searchPeople(people: Person[], query: string): Person[] {
   const tokens = query.toLowerCase().split(/\s+/).filter(Boolean);

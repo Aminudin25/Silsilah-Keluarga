@@ -34,7 +34,7 @@ Hanya **anon key** yang dipakai aplikasi. Jangan pernah menaruh `service_role` k
      <p>Kode berlaku 1 jam. Abaikan email ini jika Anda tidak memintanya.</p>
      ```
    Kode tidak terikat browser, jadi aman dibuka dari aplikasi email mana pun.
-4. **SQL Editor:** jalankan berurutan `supabase/migrations/0001_schema.sql`, `0002_security.sql`, lalu `0003_photos.sql` (bucket foto privat + aturan aksesnya).
+4. **SQL Editor:** jalankan berurutan `supabase/migrations/0001_schema.sql`, `0002_security.sql`, `0003_photos.sql` (bucket foto privat + aturan aksesnya), lalu `0004_add_parent.sql` (menyambungkan anak ke orang tua keduanya).
 5. **Authentication > Users > Add user:** buat akun Anda sendiri.
 6. **SQL Editor:** jalankan `supabase/seed/bootstrap_super_admin.sql` setelah mengganti emailnya.
 

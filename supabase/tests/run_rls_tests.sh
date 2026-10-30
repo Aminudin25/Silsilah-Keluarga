@@ -12,6 +12,7 @@ $P -d $DB -f 00_stub_supabase.sql >/dev/null
 $P -d $DB -f ../migrations/0001_schema.sql >/dev/null
 $P -d $DB -f ../migrations/0002_security.sql >/dev/null
 $P -d $DB -f ../migrations/0003_photos.sql >/dev/null
+$P -d $DB -f ../migrations/0004_add_parent.sql >/dev/null
 $P -d $DB -f 01_data_fiktif.sql >/dev/null
 set +e
 
@@ -21,6 +22,7 @@ X=00000000-0000-0000-0000-0000000000a5
 MBAH=10000000-0000-0000-0000-000000000001; ANAK1=10000000-0000-0000-0000-000000000003
 ANAK2=10000000-0000-0000-0000-000000000004; CUCU1A=10000000-0000-0000-0000-000000000005
 CUCU1B=10000000-0000-0000-0000-000000000006; CUCU2A=10000000-0000-0000-0000-000000000007
+MENANTU1=10000000-0000-0000-0000-000000000008
 
 fail=0
 # expect <uid> <label> <sql> <expected>   ("ERROR" = harus gagal)
@@ -69,6 +71,22 @@ expect $A "alur tambah anak dengan orang tua kedua dalam cabang" "select add_chi
 select count(*) from parent_child where child_id = :'nid';" 2
 expect $SELF "member tidak bisa upsert data privat orang lain" "insert into person_private(person_id, city) values ('$CUCU2A', 'x') on conflict (person_id) do update set city = excluded.city;" ERROR
 expect $S "super admin menambah orang pertama + data privat langsung" "$(cnt "insert into person(full_name, created_by) values ('Mbah Baru', '$S')")" 1
+
+# --- add_parent: menjadikan anak salah satu pasangan sebagai anak bersama ---
+parents() { echo "select count(*) from parent_child where child_id = '$1';"; }
+expect $A "admin sambungkan anak ke pasangan (menantu) di cabang" "select add_parent('$CUCU1A', '$MENANTU1');
+$(parents $CUCU1A)" 2
+expect $A "anak yang ditambahkan lewat menantu bisa disambungkan ke anak cabang" "select add_child('$MENANTU1','Anak Lewat Menantu') as nid \\gset
+select add_parent(:'nid', '$ANAK1');
+select count(*) from parent_child where child_id = :'nid';" 2
+expect $A "menyambungkan ulang orang tua yang sama tidak menggandakan" "select add_parent('$CUCU1A', '$ANAK1');
+$(parents $CUCU1A)" 1
+expect $A "admin add_parent anak di luar cabang ditolak" "select add_parent('$CUCU2A', '$ANAK1');" ERROR
+expect $A "admin add_parent orang tua di luar cabang ditolak" "select add_parent('$CUCU1A', '$ANAK2');" ERROR
+expect $M "member add_parent ditolak" "select add_parent('$CUCU1A', '$MENANTU1');" ERROR
+expect $S "orang tua ketiga ditolak" "select add_parent('$CUCU1A', '$MENANTU1');
+select add_parent('$CUCU1A', '$ANAK2');" ERROR
+expect $S "keturunan tidak boleh jadi orang tua (siklus)" "select add_parent('$MBAH', '$CUCU1A');" ERROR
 
 # --- foto (storage.objects, bucket photos) ---
 $P -d $DB -c "insert into storage.objects(bucket_id, name) values ('photos', '$CUCU1A/contoh.webp');" >/dev/null
