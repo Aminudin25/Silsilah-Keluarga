@@ -3,8 +3,8 @@
 Website silsilah keluarga yang privat (hanya untuk anggota yang diundang).
 Next.js (App Router) + TypeScript + Tailwind, dengan Supabase (Postgres, Auth, Storage).
 
-Status: **Fase 2 — pohon visual** selesai (di atas Fase 1: daftar orang + pencarian, profil, tambah anak/pasangan, ubah, hapus).
-Galeri foto dan cerita keluarga (Fase 3) menyusul.
+Status: daftar orang, profil, pohon visual, foto profil, dan kelola anggota sudah jalan; siap dirilis (lihat **Deploy ke Vercel**).
+Galeri foto bersama dan cerita keluarga (sisa Fase 3) menyusul. Rincian: `status-implementasi.md`.
 
 ## Peran
 | Peran | Hak |
@@ -19,7 +19,9 @@ npm install
 cp .env.example .env.local   # isi URL dan anon key dari Supabase > Project Settings > API
 npm run dev
 ```
-Hanya **anon key** yang dipakai aplikasi. Jangan pernah menaruh `service_role` key di repo.
+Aplikasi memakai **anon key** untuk semua halaman. `SUPABASE_SERVICE_ROLE_KEY` hanya dipakai di server oleh halaman **Kelola anggota**
+(membuat/menghapus akun dan melihat email), setelah memastikan pemanggilnya super admin. Kunci ini rahasia:
+isi di `.env.local` dan di Vercel saja, jangan pernah di repo.
 
 ## Menyiapkan Supabase (sekali saja)
 1. **Authentication > Sign In / Providers:** matikan pendaftaran publik (*Allow new users to sign up*).
@@ -34,7 +36,7 @@ Hanya **anon key** yang dipakai aplikasi. Jangan pernah menaruh `service_role` k
      <p>Kode berlaku 1 jam. Abaikan email ini jika Anda tidak memintanya.</p>
      ```
    Kode tidak terikat browser, jadi aman dibuka dari aplikasi email mana pun.
-4. **SQL Editor:** jalankan berurutan `supabase/migrations/0001_schema.sql`, `0002_security.sql`, `0003_photos.sql` (bucket foto privat + aturan aksesnya), lalu `0004_add_parent.sql` (menyambungkan anak ke orang tua keduanya).
+4. **SQL Editor:** jalankan berurutan `supabase/migrations/0001_schema.sql`, `0002_security.sql`, `0003_photos.sql` (bucket foto privat + aturan aksesnya), `0004_add_parent.sql` (menyambungkan anak ke orang tua keduanya), lalu `0005_account_delete.sql` (akun bisa dihapus tanpa menghapus data silsilahnya).
 5. **Authentication > Users > Add user:** buat akun Anda sendiri.
 6. **SQL Editor:** jalankan `supabase/seed/bootstrap_super_admin.sql` setelah mengganti emailnya.
 
@@ -53,11 +55,38 @@ Jalankan ulang setiap kali migrasi atau kebijakan RLS berubah.
 4. Tandai **Data sudah dipastikan benar** setelah dicek ke keluarga; yang belum dicek tampil dengan label *belum dicek*.
 5. Hanya super admin yang bisa menghapus orang. Admin cabang bisa menambah dan mengubah di cabangnya saja.
 
-Menjadikan seseorang admin cabang (sementara lewat SQL Editor):
+## Kelola anggota (`/anggota`, khusus super admin)
+Buka dari kartu **Kelola anggota** di beranda.
+- **Tambah anggota:** isi email, peran, dan (opsional) orangnya di silsilah. Tidak ada email yang dikirim;
+  beritahu orangnya untuk membuka situs dan masuk dengan emailnya (kode masuk dikirim saat itu).
+- **Admin cabang:** pilih peran *Admin cabang* dan *akar cabang* (orang paling atas di cabangnya).
+  Admin bisa menambah/mengubah keturunan akar itu beserta pasangan mereka.
+- **Ubah akses / hapus akun:** klik akunnya. Super admin tidak bisa menurunkan peran atau menghapus akunnya sendiri.
+- **Cadangan data:** tombol *Unduh cadangan* memberi berkas JSON berisi semua tabel (tanpa berkas foto).
+  Berkas ini berisi data pribadi, simpan di tempat aman.
+
+Tanpa `SUPABASE_SERVICE_ROLE_KEY`, halaman ini hanya bisa mengubah akses akun yang sudah ada. Cara manual lewat SQL Editor tetap bisa:
 ```sql
 insert into profile (user_id, role, branch_root_id)
 select id, 'admin', '<id orang akar cabangnya>' from auth.users where email = 'email@admin.com';
 ```
+
+## Deploy ke Vercel
+1. **Import proyek:** di [vercel.com/new](https://vercel.com/new), pilih repo GitHub `Silsilah-Keluarga`. Framework terdeteksi otomatis (Next.js); pengaturan build biarkan bawaan.
+2. **Environment Variables** (Production, dan Preview bila dipakai):
+   - `NEXT_PUBLIC_SUPABASE_URL` dan `NEXT_PUBLIC_SUPABASE_ANON_KEY`: sama dengan `.env.local`.
+   - `SUPABASE_SERVICE_ROLE_KEY`: dari Supabase > Project Settings > API > `service_role`. Rahasia.
+3. **Deploy**, lalu catat alamatnya (misalnya `https://silsilah-keluarga.vercel.app`).
+4. **Supabase > Authentication > URL Configuration:**
+   - *Site URL*: alamat produksi tadi.
+   - *Redirect URLs*: tambahkan `https://<alamat-produksi>/auth/callback` (dan tetap simpan `http://localhost:3000/auth/callback` untuk pengembangan).
+5. **Pastikan migrasi `0001`–`0005` sudah dijalankan** di SQL Editor (lihat *Menyiapkan Supabase*).
+6. **Uji:** buka alamat produksi di HP, masuk dengan kode email, buka pohon, unggah satu foto, lalu daftarkan satu anggota uji dari **Kelola anggota** dan coba masuk dengan akun itu.
+
+Setiap `git push` ke `main` akan dideploy ulang otomatis oleh Vercel. Situs diberi `noindex` dan `robots.txt` yang melarang semua mesin pencari.
+
+**Cadangan rutin:** unduh cadangan JSON dari Kelola anggota secara berkala (misalnya tiap bulan, atau setelah mengisi banyak data).
+Backup otomatis Supabase bergantung pada paketnya (cek di Database > Backups); berkas JSON ini cadangan yang selalu Anda pegang sendiri.
 
 ## Pohon silsilah (`/pohon`)
 Tampilan **fokus ke satu orang**: leluhur di atas, keturunan di bawah, pasangan di samping, saudara sebaris.
@@ -75,6 +104,8 @@ Garis pasangan berlabel *cerai* bila statusnya cerai. Kartu bertanda **?** berar
 - `src/lib/` — logika murni (`family.ts`, `person-form.ts`, `tree-data.ts`) dan pemuat data (`data.ts`).
 - `src/components/family-tree.tsx` — komponen pohon (klien); `src/app/(app)/pohon/` — halamannya.
 - `src/app/(app)/orang/` — daftar, profil, dan Server Actions.
+- `src/app/(app)/anggota/`, `src/lib/members.ts`, `src/lib/supabase/admin.ts` — kelola anggota (service_role, hanya di server).
+- `src/app/ekspor/route.ts` — unduh cadangan JSON (super admin).
 - `supabase/migrations/` — skema, RLS, fungsi `add_child` / `add_spouse`, dan bucket foto.
 - `src/components/photo-form.tsx`, `src/lib/photos.ts` — unggah foto profil (dipotong persegi dan dikecilkan di browser).
 - `supabase/tests/` — pengujian RLS.

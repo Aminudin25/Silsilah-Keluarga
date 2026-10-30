@@ -13,6 +13,7 @@ $P -d $DB -f ../migrations/0001_schema.sql >/dev/null
 $P -d $DB -f ../migrations/0002_security.sql >/dev/null
 $P -d $DB -f ../migrations/0003_photos.sql >/dev/null
 $P -d $DB -f ../migrations/0004_add_parent.sql >/dev/null
+$P -d $DB -f ../migrations/0005_account_delete.sql >/dev/null
 $P -d $DB -f 01_data_fiktif.sql >/dev/null
 set +e
 
@@ -99,6 +100,11 @@ expect $S "super admin unggah foto siapa saja"          "$(cnt "insert into stor
 expect $M "member melihat foto"                         "select count(*) from storage.objects;" 1
 expect $A "admin hapus foto lain cabang (0 baris)"      "$(cnt "delete from storage.objects where name like '$ANAK2/%'")" 0
 expect $X "akun tanpa profile tidak melihat foto"       "select count(*) from storage.objects;" 0
+
+# --- hapus akun (dilakukan service_role/Supabase, di sini sebagai superuser) ---
+out=$(printf "begin;\ninsert into person(full_name, created_by) values ('Buatan Admin', '$A');\ndelete from auth.users where id = '$A';\nselect (select count(*) from profile where user_id = '$A')::text || ',' || (select count(*) from person where full_name = 'Buatan Admin' and created_by is null);\nrollback;\n" | $P -d $DB 2>&1 | grep -v '^$' | tail -1)
+if [[ "$out" == "0,1" ]]; then echo "PASS  hapus akun: profile ikut terhapus, orang buatannya tetap ada"
+else echo "FAIL  hapus akun (dapat: '$out', harap: '0,1')"; fail=1; fi
 
 # anon
 for sql in "select count(*) from person;" "select add_child('$CUCU1A','X');"; do

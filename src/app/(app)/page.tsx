@@ -63,6 +63,24 @@ async function Dashboard() {
         role={ROLE_LABEL[viewer.role] ?? viewer.role}
       />
 
+      {viewer.role === "super_admin" && (
+        <Link
+          href="/anggota"
+          className={`${cardClass} group flex items-center gap-4 p-5 transition hover:border-primary/40`}
+        >
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
+            <Icon name="users" className="size-6" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-extrabold">Kelola anggota</span>
+            <span className="block text-sm text-muted">
+              Daftarkan keluarga, atur admin cabang, dan unduh cadangan data.
+            </span>
+          </span>
+          <Icon name="chevronRight" className="size-5 text-muted transition group-hover:translate-x-0.5" />
+        </Link>
+      )}
+
       <section aria-label="Ringkasan" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat label="Anggota tercatat" value={stats.total} />
         <Stat label="Generasi" value={stats.generations} />

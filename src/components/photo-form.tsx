@@ -61,6 +61,8 @@ export function PhotoForm({
     null,
   );
   const [rmState, removeAction, removing] = useActionState(remove, null);
+  // Aksi terakhir yang dijalankan; hanya pesan dari aksi itu yang tampil.
+  const [last, setLast] = useState<"upload" | "remove" | null>(null);
 
   useEffect(() => () => {
     if (preview) URL.revokeObjectURL(preview);
@@ -68,6 +70,7 @@ export function PhotoForm({
 
   async function pick(e: React.ChangeEvent<HTMLInputElement>) {
     setLocalError("");
+    setLast(null); // pilihan baru: pesan hasil sebelumnya tidak relevan lagi
     const chosen = e.target.files?.[0];
     if (!chosen) return;
     try {
@@ -88,10 +91,19 @@ export function PhotoForm({
     if (!file) return;
     const fd = new FormData();
     fd.set("photo", file);
+    setLast("upload");
     startTransition(() => uploadAction(fd));
   }
 
-  const state = rmState?.ok || rmState?.error ? rmState : upState;
+  function submitRemove(e: React.FormEvent) {
+    e.preventDefault();
+    setLast("remove");
+    startTransition(() => removeAction(new FormData()));
+  }
+
+  // Selama aksi berjalan, sembunyikan pesan lamanya (bisa dari percobaan sebelumnya).
+  const state =
+    last === "upload" && !uploading ? upState : last === "remove" && !removing ? rmState : null;
 
   return (
     <div className="space-y-4">
@@ -127,7 +139,7 @@ export function PhotoForm({
       </form>
 
       {hasPhoto && (
-        <form action={removeAction}>
+        <form onSubmit={submitRemove}>
           <button type="submit" disabled={removing} className={`w-full ${btnSecondary}`}>
             <Icon name="trash" className="size-4" />
             {removing ? "Menghapus…" : "Hapus foto"}

@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import type { Family } from "./family";
 import { PHOTO_BUCKET } from "./photos";
 import {
@@ -54,7 +55,7 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
 
 const PAGE = 1000; // batas baris per permintaan di Supabase
 
-async function fetchAll<T>(
+export async function fetchAll<T>(
   page: (from: number, to: number) => PromiseLike<{
     data: T[] | null;
     error: { message: string } | null;
@@ -145,4 +146,83 @@ export async function canEditPerson(personId: string): Promise<boolean> {
   const supabase = await db();
   const { data } = await supabase.rpc("in_branch", { target: personId });
   return data === true;
+}
+
+/** Akun login beserta aksesnya di silsilah (role null = belum punya akses). */
+export type Account = {
+  id: string;
+  email: string | null;
+  createdAt: string | null;
+  lastSignIn: string | null;
+  role: Role | null;
+  personId: string | null;
+  branchRootId: string | null;
+};
+
+type ProfileRow = { user_id: string; role: Role; person_id: string | null; branch_root_id: string | null };
+
+function toAccount(
+  id: string,
+  user: { email?: string; created_at?: string; last_sign_in_at?: string } | null,
+  profile: ProfileRow | undefined,
+): Account {
+  return {
+    id,
+    email: user?.email ?? null,
+    createdAt: user?.created_at ?? null,
+    lastSignIn: user?.last_sign_in_at ?? null,
+    role: profile?.role ?? null,
+    personId: profile?.person_id ?? null,
+    branchRootId: profile?.branch_root_id ?? null,
+  };
+}
+
+const ROLE_ORDER: Record<string, number> = { super_admin: 0, admin: 1, member: 2 };
+
+/**
+ * Semua akun. HANYA untuk halaman super admin: pemanggil wajib memeriksa
+ * peran lebih dulu, karena daftar email dibaca dengan service_role.
+ * Tanpa service_role (adminReady false) hanya baris profile yang tampil.
+ */
+export async function getAccounts(): Promise<{ accounts: Account[]; adminReady: boolean }> {
+  const supabase = await db();
+  const profiles = await fetchAll<ProfileRow>(
+    (from, to) => supabase.from("profile").select("*").order("user_id").range(from, to),
+    "daftar akses",
+  );
+  const byId = new Map(profiles.map((p) => [p.user_id, p]));
+
+  const admin = createAdminClient();
+  const users: { id: string; email?: string; created_at?: string; last_sign_in_at?: string }[] = [];
+  if (admin) {
+    for (let page = 1; ; page++) {
+      const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+      if (error) throw new Error(`Gagal memuat daftar akun: ${error.message}`);
+      users.push(...data.users);
+      if (data.users.length < 1000) break;
+    }
+  }
+
+  const accounts = admin
+    ? users.map((u) => toAccount(u.id, u, byId.get(u.id)))
+    : profiles.map((p) => toAccount(p.user_id, null, p));
+  accounts.sort(
+    (a, b) =>
+      (ROLE_ORDER[a.role ?? ""] ?? 3) - (ROLE_ORDER[b.role ?? ""] ?? 3) ||
+      (a.email ?? "").localeCompare(b.email ?? ""),
+  );
+  return { accounts, adminReady: !!admin };
+}
+
+/** Satu akun; aturan pemanggilnya sama dengan getAccounts. */
+export async function getAccount(id: string): Promise<{ account: Account | null; adminReady: boolean }> {
+  const supabase = await db();
+  const { data: profile } = await supabase.from("profile").select("*").eq("user_id", id).maybeSingle();
+  const admin = createAdminClient();
+  if (!admin) {
+    return { account: profile ? toAccount(id, null, profile as ProfileRow) : null, adminReady: false };
+  }
+  const { data, error } = await admin.auth.admin.getUserById(id);
+  if (error || !data.user) return { account: null, adminReady: true };
+  return { account: toAccount(id, data.user, (profile as ProfileRow | null) ?? undefined), adminReady: true };
 }
