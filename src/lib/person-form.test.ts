@@ -98,3 +98,20 @@ test("teks terlalu panjang ditolak", () => {
   assert.equal(parsePersonForm(form({ full_name: "x".repeat(151) }), NOW).ok, false);
   assert.equal(parsePersonForm(form({ full_name: "A", bio: "x".repeat(2001) }), NOW).ok, false);
 });
+
+test("anak ke-: kosong boleh, angka 1-30 diterima, selain itu ditolak", () => {
+  const base = { full_name: "Anak", is_living: "on" };
+  const ok = (v: string) => {
+    const r = parsePersonForm(form({ ...base, birth_order: v }), NOW);
+    return r.ok ? r.person.birth_order : "ditolak";
+  };
+  assert.equal(ok(""), null);
+  assert.equal(ok(" 3 "), 3);
+  assert.equal(ok("1"), 1);
+  assert.equal(ok("30"), 30);
+  assert.equal(ok("0"), "ditolak");
+  assert.equal(ok("31"), "ditolak");
+  assert.equal(ok("2.5"), "ditolak");
+  assert.equal(ok("dua"), "ditolak");
+  assert.equal(parsePersonForm(form(base), NOW).ok && true, true);
+});

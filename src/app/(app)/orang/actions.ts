@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { parsePersonForm, type ParsedPerson } from "@/lib/person-form";
+import { parseBirthOrder, parsePersonForm, type ParsedPerson } from "@/lib/person-form";
 import { UUID_RE } from "@/lib/family";
 import type { ActionState } from "@/lib/action-state";
 import type { Role } from "@/lib/types";
@@ -65,10 +65,10 @@ async function saveExtras(
   personId: string,
   parsed: Extract<ParsedPerson, { ok: true }>,
 ): Promise<string | null> {
-  const { death_date, death_precision, bio, verified } = parsed.person;
+  const { death_date, death_precision, bio, verified, birth_order } = parsed.person;
   const { data, error } = await supabase
     .from("person")
-    .update({ death_date, death_precision, bio, verified })
+    .update({ death_date, death_precision, bio, verified, birth_order })
     .eq("id", personId)
     .select("id");
   if (error) return explain(error);
@@ -267,6 +267,63 @@ export async function linkSharedChildrenAction(
   return done(
     [`/orang/${personId}`, `/orang/${spouseId}`, ...childIds.map((c) => `/orang/${c}`), "/orang", "/pohon", "/"],
     `${linked} anak kini tercatat sebagai anak bersama.`,
+  );
+}
+
+/**
+ * Atur "anak ke-" untuk semua anak seseorang sekaligus. Isian bernama
+ * order:<id anak>; kosong = tidak diatur. Hanya anak orang ini yang diubah.
+ */
+export async function reorderChildrenAction(
+  parentId: string,
+  _prev: ActionState,
+  fd: FormData,
+): Promise<ActionState> {
+  const actor = await getActor();
+  if (!actor || !UUID_RE.test(parentId)) return DENIED;
+
+  const wanted = new Map<string, number | null>();
+  try {
+    for (const [key, value] of fd.entries()) {
+      if (!key.startsWith("order:")) continue;
+      const child = key.slice("order:".length);
+      if (UUID_RE.test(child)) wanted.set(child, parseBirthOrder(value));
+    }
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Isian tidak valid." };
+  }
+  if (wanted.size === 0) return { error: "Tidak ada anak untuk diurutkan." };
+
+  const nums = [...wanted.values()].filter((n): n is number => n !== null);
+  if (new Set(nums).size !== nums.length) {
+    return { error: "Ada nomor urut yang dipakai dua kali." };
+  }
+
+  // Pastikan semuanya memang anak orang ini (data di halaman bisa basi).
+  const { data: rows, error: readErr } = await actor.supabase
+    .from("parent_child")
+    .select("child_id")
+    .eq("parent_id", parentId)
+    .in("child_id", [...wanted.keys()]);
+  if (readErr) return { error: explain(readErr) };
+  const mine = new Set((rows ?? []).map((r) => r.child_id));
+
+  let changed = 0;
+  for (const [child, order] of wanted) {
+    if (!mine.has(child)) continue;
+    const { data, error } = await actor.supabase
+      .from("person")
+      .update({ birth_order: order })
+      .eq("id", child)
+      .select("id");
+    if (error) return { error: explain(error) };
+    if (!data?.length) return { error: "Sebagian anak berada di luar cabang yang Anda kelola." };
+    changed++;
+  }
+
+  return done(
+    [`/orang/${parentId}`, ...[...mine].map((c) => `/orang/${c}`), "/orang", "/pohon"],
+    `Urutan ${changed} anak disimpan.`,
   );
 }
 

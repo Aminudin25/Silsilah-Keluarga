@@ -15,6 +15,8 @@ export type Person = {
   bio: string | null;
   verified: boolean;
   created_at?: string;
+  /** anak ke-berapa di antara saudara kandungnya (boleh kosong) */
+  birth_order?: number | null;
   /** Bukan kolom: tautan foto bertanda tangan, diisi oleh getFamily. */
   photo_url?: string | null;
 };
@@ -39,4 +41,4 @@ export type Marriage = {
 };
 
 export const PERSON_COLUMNS =
-  "id, full_name, nickname, gender, birth_year, death_date, death_precision, is_living, photo_path, bio, verified, created_at";
+  "id, full_name, nickname, gender, birth_year, death_date, death_precision, is_living, photo_path, bio, verified, created_at, birth_order";

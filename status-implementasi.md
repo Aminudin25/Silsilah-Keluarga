@@ -15,13 +15,15 @@ Repo: github.com/Aminudin25/Silsilah-Keluarga (branch `main`). Rencana dan keput
   - `/ekspor`: unduh cadangan JSON semua tabel (super admin; tanpa berkas foto).
   - Situs tidak diindeks: metadata `noindex` + `robots.txt` (dibuka di proxy).
   - Panduan **Deploy ke Vercel** di README.
+- **Urutan anak ("anak ke-"):** kolom `person.birth_order` (1–30, boleh kosong). Anak di profil dan di pohon diurutkan: anak ke- → tahun lahir → urutan pendaftaran (`created_at`) → nama. Sebelumnya pohon mengikuti id acak dari database, jadi urutannya tampak teracak. Form tambah anak otomatis mengisi nomor berikutnya; panel **Atur urutan anak** di profil orang tua untuk membetulkan anak yang sudah ada.
 
 ## Migrasi Supabase
-Jalankan berurutan di SQL Editor: `0001_schema.sql`, `0002_security.sql`, `0003_photos.sql`, `0004_add_parent.sql`, `0005_account_delete.sql`. Fitur foto butuh `0003`; tombol "Jadikan anak bersama" butuh `0004`; hapus akun dari `/anggota` butuh `0005` (sebelumnya akun yang pernah menambah orang tidak bisa dihapus karena `created_by`).
+Jalankan berurutan di SQL Editor: `0001_schema.sql`, `0002_security.sql`, `0003_photos.sql`, `0004_add_parent.sql`, `0005_account_delete.sql`, `0006_birth_order.sql`. Fitur foto butuh `0003`; tombol "Jadikan anak bersama" butuh `0004`; hapus akun dari `/anggota` butuh `0005` (sebelumnya akun yang pernah menambah orang tidak bisa dihapus karena `created_by`).
+**`0006` wajib dijalankan SEBELUM kode urutan anak dideploy**: aplikasi membaca kolom `birth_order`, jadi tanpa kolom itu semua halaman gagal memuat data.
 
 ## Pengujian
-- `npm test`: 48 tes logika (relasi, generasi, anak bersama, sebutan Alm./Almh., validasi form orang dan anggota, adaptor pohon dan kartu berfoto, fokus bawaan).
-- `supabase/tests/run_rls_tests.sh`: 46 tes RLS, alur Server Actions, `add_parent`, hapus akun, dan akses foto di Postgres lokal (bisa dijalankan di Windows lewat Git Bash dengan Postgres dari scoop).
+- `npm test`: 51 tes logika (relasi, generasi, anak bersama, urutan anak, sebutan Alm./Almh., validasi form orang dan anggota, adaptor pohon dan kartu berfoto, fokus bawaan).
+- `supabase/tests/run_rls_tests.sh`: 49 tes RLS, alur Server Actions, `add_parent`, urutan anak, hapus akun, dan akses foto di Postgres lokal (bisa dijalankan di Windows lewat Git Bash dengan Postgres dari scoop).
 - Render pohon diuji di Chromium (HP dan laptop, terang dan gelap). Halaman yang butuh login diuji langsung oleh user terhadap Supabase sungguhan.
 
 ## Hal yang perlu diingat
@@ -36,12 +38,12 @@ Jalankan berurutan di SQL Editor: `0001_schema.sql`, `0002_security.sql`, `0003_
 - **Foto selalu diunduh ulang** (`src/lib/data.ts`): tautan bertanda tangan dibuat baru tiap request, jadi browser tidak bisa menyimpan foto di cache. Belum masalah sekarang; perlu diatasi bila foto sudah ratusan.
 
 ## Berikutnya (urut prioritas)
-1. **Fase 4 — rilis (sisa langkah oleh user)**, ikuti README bagian *Deploy ke Vercel*:
-   - Jalankan `0005_account_delete.sql` di Supabase; isi `SUPABASE_SERVICE_ROLE_KEY` di `.env.local` dan coba `/anggota` secara lokal.
-   - Import repo di Vercel, isi 3 environment variable, deploy.
-   - Supabase: *Site URL* dan *Redirect URLs* ke alamat produksi.
+1. **Fase 4 — rilis.** Sudah dideploy (30 Okt 2026) di **https://silsilah-keluarga-atmodimedjo.vercel.app** dari branch `main`.
+   Dicek dari luar: halaman terlindung mengarah ke `/login`, `robots.txt` dan `noindex` aktif, env Supabase terpasang, `service_role` tidak ada di kode browser. Sisa yang hanya bisa dicek user:
+   - Supabase *Site URL* dan *Redirect URLs* sudah memakai alamat produksi.
+   - Migrasi `0004` dan `0005` sudah dijalankan; `SUPABASE_SERVICE_ROLE_KEY` terisi di Vercel (tanpanya `/anggota` menampilkan peringatan).
    - Uji di HP: masuk, pohon, unggah foto, daftarkan satu anggota uji dan masuk dengannya, unduh cadangan.
-   - Belum diputuskan: domain sendiri atau cukup `.vercel.app`.
+   - Domain: sementara `.vercel.app`; domain sendiri bisa ditambahkan nanti tanpa mengubah kode.
 2. **Fase 3 (sisa) — galeri foto dan cerita keluarga:** halaman galeri dan cerita, tag orang, tampil juga di profil orang yang ditandai. Tabel `media`/`story` sudah ada; kebijakan RLS-nya masih sementara (hanya super admin yang menulis).
    - Perlu diputuskan user: apakah anggota biasa boleh mengunggah foto dan menulis cerita, dan apakah perlu persetujuan admin dulu.
 3. **Tambahan bila sempat:**

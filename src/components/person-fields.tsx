@@ -1,4 +1,5 @@
 import type { Person, PersonPrivate } from "@/lib/types";
+import { MAX_BIRTH_ORDER } from "@/lib/person-form";
 import { Icon } from "./icons";
 import { inputClass } from "./ui";
 
@@ -89,6 +90,21 @@ export function PersonFields({ person, priv }: Defaults) {
             <option value="L">Laki-laki</option>
             <option value="P">Perempuan</option>
           </select>
+        </Field>
+        <Field
+          label="Anak ke-"
+          hint="Urutan di antara saudara kandungnya. Kosongkan bila tidak tahu."
+        >
+          <input
+            name="birth_order"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={MAX_BIRTH_ORDER}
+            placeholder="1"
+            defaultValue={person?.birth_order ?? ""}
+            className={inputClass}
+          />
         </Field>
         <Field label="Tahun lahir" hint="Cukup tahunnya bila tanggal lengkap tidak diketahui.">
           <input

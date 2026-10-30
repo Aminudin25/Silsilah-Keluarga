@@ -282,3 +282,22 @@ test("sebutan Alm./Almh. untuk yang sudah wafat, tanpa digandakan", () => {
   assert.equal(memorialName(p("Almarhumah Siti", { is_living: false, gender: "P" })), "Almarhumah Siti");
   assert.equal(memorialName(p("Almira", { is_living: false, gender: "P" })), "Almh. Almira");
 });
+
+test("sortByBirth: anak ke- dulu, lalu tahun lahir, lalu urutan pendaftaran, lalu nama", () => {
+  const at = (i: number) => `2026-10-30T00:00:0${i}Z`;
+  // didaftarkan berurutan A, B, C, D tanpa tahun lahir; id acak sengaja tidak urut
+  const a = person("z9", "Dodi", { created_at: at(1) });
+  const b = person("a1", "Cici", { created_at: at(2) });
+  const c = person("m5", "Budi", { created_at: at(3) });
+  const d = person("b2", "Ani", { created_at: at(4) });
+  assert.deepEqual(sortByBirth([d, c, b, a]).map((p) => p.full_name), ["Dodi", "Cici", "Budi", "Ani"]);
+
+  // "anak ke-" mengalahkan urutan pendaftaran; yang kosong di belakang
+  const d1 = { ...d, birth_order: 1 };
+  const b2 = { ...b, birth_order: 2 };
+  assert.deepEqual(sortByBirth([a, b2, c, d1]).map((p) => p.full_name), ["Ani", "Cici", "Dodi", "Budi"]);
+
+  // tahun lahir dipakai bila "anak ke-" sama-sama kosong
+  const tua = person("x", "Tua", { birth_year: 1950, created_at: at(9) });
+  assert.equal(sortByBirth([a, tua])[0].full_name, "Tua");
+});
