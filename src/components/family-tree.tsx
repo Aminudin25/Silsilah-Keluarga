@@ -68,6 +68,8 @@ export function FamilyTree({
       .setCardYSpacing(CARD_H + 48)
       .setShowSiblingsOfMain(true)
       .setSingleParentEmptyCard(false)
+      // anak dan saudara mengikuti urutan "anak ke-" (lihat compareSiblings)
+      .setSortChildrenFunction((a, b) => (a.data.order as number) - (b.data.order as number))
       .setAncestryDepth(3)
       .setProgenyDepth(3)
       .setLinkSpouseText((a, b) => a.data.data.spouseNotes?.[b.data.id] ?? "");

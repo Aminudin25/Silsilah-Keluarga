@@ -17,6 +17,7 @@ import { Icon, type IconName } from "@/components/icons";
 import { Field, inputClass, PersonFields } from "@/components/person-fields";
 import { PersonLink } from "@/components/person-link";
 import { PhotoForm } from "@/components/photo-form";
+import { MAX_BIRTH_ORDER } from "@/lib/person-form";
 import {
   Avatar,
   BackLink,
@@ -33,6 +34,7 @@ import {
   addSpouseAction,
   deletePersonAction,
   linkSharedChildrenAction,
+  reorderChildrenAction,
   removePhotoAction,
   updatePersonAction,
   uploadPhotoAction,
@@ -83,6 +85,11 @@ async function Profile({ params }: { params: PageProps<"/orang/[id]">["params"] 
   const hasPrivate = !!(priv?.birth_date || priv?.city || priv?.phone);
   const unshared = canEdit ? singleParentChildren(family, id) : [];
   const myChildIds = new Set(rel.children.map((c) => c.id));
+  // Saran "anak ke-" untuk anak baru: setelah nomor terbesar yang ada.
+  const nextBirthOrder = Math.min(
+    MAX_BIRTH_ORDER,
+    Math.max(rel.children.length, ...rel.children.map((c) => c.birth_order ?? 0)) + 1,
+  );
 
   return (
     <>
@@ -209,7 +216,11 @@ async function Profile({ params }: { params: PageProps<"/orang/[id]">["params"] 
             </Relation>
             <Relation title="Anak">
               {rel.children.map((p) => (
-                <PersonLink key={p.id} person={p} />
+                <PersonLink
+                  key={p.id}
+                  person={p}
+                  note={p.birth_order ? `anak ke-${p.birth_order}` : undefined}
+                />
               ))}
             </Relation>
             <Relation title="Saudara">
@@ -290,9 +301,44 @@ async function Profile({ params }: { params: PageProps<"/orang/[id]">["params"] 
                   </select>
                 </Field>
               )}
-              <PersonFields />
+              <PersonFields person={{ birth_order: nextBirthOrder }} />
             </ActionForm>
           </Panel>
+
+          {rel.children.length >= 2 && (
+            <Panel icon="layers" title="Atur urutan anak">
+              <p className="text-sm text-muted">
+                Isi anak ke-berapa untuk tiap anak. Urutan ini dipakai di profil dan di pohon.
+                Yang dikosongkan diurutkan menurut tahun lahir, lalu urutan pendaftaran.
+              </p>
+              <ActionForm action={reorderChildrenAction.bind(null, id)} submitLabel="Simpan urutan">
+                <ol className="space-y-2">
+                  {rel.children.map((c, i) => (
+                    <li
+                      key={c.id}
+                      className="flex items-center gap-3 rounded-xl border border-line bg-surface px-3 py-2"
+                    >
+                      <label className="flex shrink-0 items-center gap-2 text-sm text-muted">
+                        Anak ke-
+                        <input
+                          name={`order:${c.id}`}
+                          type="number"
+                          inputMode="numeric"
+                          min={1}
+                          max={MAX_BIRTH_ORDER}
+                          defaultValue={c.birth_order ?? i + 1}
+                          aria-label={`Anak ke-berapa: ${c.full_name}`}
+                          className={`${inputClass} w-20 py-1.5 text-center`}
+                        />
+                      </label>
+                      <span className="min-w-0 flex-1 truncate font-semibold">{c.full_name}</span>
+                      <span className="shrink-0 text-xs text-muted">{lifeSpan(c)}</span>
+                    </li>
+                  ))}
+                </ol>
+              </ActionForm>
+            </Panel>
+          )}
 
           <Panel icon="heart" title="Tambah pasangan">
             <ActionForm action={addSpouseAction.bind(null, id)} submitLabel="Tambah pasangan">

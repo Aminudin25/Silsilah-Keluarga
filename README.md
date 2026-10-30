@@ -36,7 +36,7 @@ isi di `.env.local` dan di Vercel saja, jangan pernah di repo.
      <p>Kode berlaku 1 jam. Abaikan email ini jika Anda tidak memintanya.</p>
      ```
    Kode tidak terikat browser, jadi aman dibuka dari aplikasi email mana pun.
-4. **SQL Editor:** jalankan berurutan `supabase/migrations/0001_schema.sql`, `0002_security.sql`, `0003_photos.sql` (bucket foto privat + aturan aksesnya), `0004_add_parent.sql` (menyambungkan anak ke orang tua keduanya), lalu `0005_account_delete.sql` (akun bisa dihapus tanpa menghapus data silsilahnya).
+4. **SQL Editor:** jalankan berurutan `supabase/migrations/0001_schema.sql`, `0002_security.sql`, `0003_photos.sql` (bucket foto privat + aturan aksesnya), `0004_add_parent.sql` (menyambungkan anak ke orang tua keduanya), `0005_account_delete.sql` (akun bisa dihapus tanpa menghapus data silsilahnya), lalu `0006_birth_order.sql` (urutan anak, "anak ke-").
 5. **Authentication > Users > Add user:** buat akun Anda sendiri.
 6. **SQL Editor:** jalankan `supabase/seed/bootstrap_super_admin.sql` setelah mengganti emailnya.
 
@@ -51,7 +51,7 @@ Jalankan ulang setiap kali migrasi atau kebijakan RLS berubah.
 ## Mengisi data
 1. Login sebagai super admin, buka **Daftar orang**, lalu **Tambah orang pertama** (Mbah).
 2. Buka profil Mbah, lalu **Tambah pasangan** dan **Tambah anak** (pilih ibu/bapak satunya di kolom *Orang tua satunya*).
-3. Masuk ke profil tiap anak untuk menambah cucu, dan seterusnya.
+3. Masuk ke profil tiap anak untuk menambah cucu, dan seterusnya. Isian *Anak ke-* otomatis terisi urutan berikutnya; urutan anak yang sudah ada bisa dibetulkan lewat **Atur urutan anak** di profil orang tuanya.
 4. Tandai **Data sudah dipastikan benar** setelah dicek ke keluarga; yang belum dicek tampil dengan label *belum dicek*.
 5. Hanya super admin yang bisa menghapus orang. Admin cabang bisa menambah dan mengubah di cabangnya saja.
 
@@ -80,7 +80,7 @@ select id, 'admin', '<id orang akar cabangnya>' from auth.users where email = 'e
 4. **Supabase > Authentication > URL Configuration:**
    - *Site URL*: alamat produksi tadi.
    - *Redirect URLs*: tambahkan `https://<alamat-produksi>/auth/callback` (dan tetap simpan `http://localhost:3000/auth/callback` untuk pengembangan).
-5. **Pastikan migrasi `0001`–`0005` sudah dijalankan** di SQL Editor (lihat *Menyiapkan Supabase*).
+5. **Pastikan migrasi `0001`–`0006` sudah dijalankan** di SQL Editor (lihat *Menyiapkan Supabase*).
 6. **Uji:** buka alamat produksi di HP, masuk dengan kode email, buka pohon, unggah satu foto, lalu daftarkan satu anggota uji dari **Kelola anggota** dan coba masuk dengan akun itu.
 
 Setiap `git push` ke `main` akan dideploy ulang otomatis oleh Vercel. Situs diberi `noindex` dan `robots.txt` yang melarang semua mesin pencari.

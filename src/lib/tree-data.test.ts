@@ -119,3 +119,26 @@ test("kartu orang yang belum dicek diberi penanda, yang wafat diberi kelas khusu
   assert.ok(html.includes("ft-flag"));
   assert.ok(html.includes("ft-gone"));
 });
+
+test("anak di pohon berurutan sesuai pendaftaran, bukan id acak", () => {
+  const at = (i: number) => `2026-10-30T00:00:0${i}Z`;
+  const fam: Family = {
+    people: [
+      person("ayah", "Ayah", { gender: "L" }),
+      person("zz", "Pertama", { created_at: at(1) }),
+      person("aa", "Kedua", { created_at: at(2) }),
+      person("mm", "Ketiga", { created_at: at(3), birth_order: null }),
+    ],
+    parentChild: [
+      { parent_id: "ayah", child_id: "mm" },
+      { parent_id: "ayah", child_id: "aa" },
+      { parent_id: "ayah", child_id: "zz" },
+    ],
+    marriages: [],
+  };
+  const tree = toTreeData(fam);
+  const ayah = tree.find((d) => d.id === "ayah")!;
+  assert.deepEqual(ayah.rels.children, ["zz", "aa", "mm"]);
+  const rank = (id: string) => tree.find((d) => d.id === id)!.data.order;
+  assert.ok(rank("zz") < rank("aa") && rank("aa") < rank("mm"));
+});

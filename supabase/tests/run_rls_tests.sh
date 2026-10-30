@@ -14,6 +14,7 @@ $P -d $DB -f ../migrations/0002_security.sql >/dev/null
 $P -d $DB -f ../migrations/0003_photos.sql >/dev/null
 $P -d $DB -f ../migrations/0004_add_parent.sql >/dev/null
 $P -d $DB -f ../migrations/0005_account_delete.sql >/dev/null
+$P -d $DB -f ../migrations/0006_birth_order.sql >/dev/null
 $P -d $DB -f 01_data_fiktif.sql >/dev/null
 set +e
 
@@ -30,7 +31,7 @@ fail=0
 expect() {
   out=$(printf "begin;\nset local role authenticated;\nselect set_config('request.jwt.claim.sub','%s',true) \\\\gset\n%s\nrollback;\n" "$1" "$3" \
         | $P -d $DB 2>&1 | grep -v -E '^$|^set_config' | head -1)
-  if [[ "$4" == "ERROR" ]]; then ok=$([[ "$out" =~ (row-level|Tidak\ diizinkan|permission\ denied) ]] && echo 1 || echo 0)
+  if [[ "$4" == "ERROR" ]]; then ok=$([[ "$out" =~ (row-level|Tidak\ diizinkan|permission\ denied|violates\ check\ constraint) ]] && echo 1 || echo 0)
   else ok=$([[ "$out" == "$4" ]] && echo 1 || echo 0); fi
   if [[ $ok == 1 ]]; then echo "PASS  $2"; else echo "FAIL  $2  (dapat: '$out', harap: '$4')"; fail=1; fi
 }
@@ -88,6 +89,11 @@ expect $M "member add_parent ditolak" "select add_parent('$CUCU1A', '$MENANTU1')
 expect $S "orang tua ketiga ditolak" "select add_parent('$CUCU1A', '$MENANTU1');
 select add_parent('$CUCU1A', '$ANAK2');" ERROR
 expect $S "keturunan tidak boleh jadi orang tua (siklus)" "select add_parent('$MBAH', '$CUCU1A');" ERROR
+
+# --- urutan anak (birth_order) ---
+expect $A "admin atur anak ke- di cabangnya (1 baris)" "$(cnt "update person set birth_order=2 where id='$CUCU1B'")" 1
+expect $A "admin atur anak ke- di luar cabang (0 baris)" "$(cnt "update person set birth_order=1 where id='$ANAK2'")" 0
+expect $S "anak ke- di luar 1..30 ditolak" "update person set birth_order=0 where id='$CUCU1A';" ERROR
 
 # --- foto (storage.objects, bucket photos) ---
 $P -d $DB -c "insert into storage.objects(bucket_id, name) values ('photos', '$CUCU1A/contoh.webp');" >/dev/null

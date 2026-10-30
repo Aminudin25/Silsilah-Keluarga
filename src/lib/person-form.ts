@@ -7,6 +7,7 @@ export type ParsedPerson = {
     nickname: string | null;
     gender: Gender | null;
     birth_year: number | null;
+    birth_order: number | null;
     is_living: boolean;
     death_date: string | null;
     death_precision: "year" | "unknown";
@@ -44,6 +45,18 @@ function year(fd: FormData, name: string, label: string, maxYear: number) {
   return n;
 }
 
+export const MAX_BIRTH_ORDER = 30;
+
+/** "Anak ke-": kosong, atau bilangan bulat 1..MAX_BIRTH_ORDER. */
+export function parseBirthOrder(raw: FormDataEntryValue | null): number | null {
+  const v = typeof raw === "string" ? raw.trim() : "";
+  if (v === "") return null;
+  if (!/^\d{1,2}$/.test(v) || Number(v) < 1 || Number(v) > MAX_BIRTH_ORDER) {
+    throw new Error(`"Anak ke-" harus angka 1 sampai ${MAX_BIRTH_ORDER}.`);
+  }
+  return Number(v);
+}
+
 function isRealDate(s: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
   const d = new Date(`${s}T00:00:00Z`);
@@ -70,6 +83,7 @@ export function parsePersonForm(
     }
 
     let birth_year = year(fd, "birth_year", "Tahun lahir", thisYear);
+    const birth_order = parseBirthOrder(fd.get("birth_order"));
     const is_living = fd.get("is_living") === "on";
     const dYear = year(fd, "death_year", "Tahun wafat", thisYear);
 
@@ -108,6 +122,7 @@ export function parsePersonForm(
         nickname,
         gender,
         birth_year,
+        birth_order,
         is_living,
         death_date: !is_living && dYear !== null ? `${dYear}-01-01` : null,
         death_precision: !is_living && dYear !== null ? "year" : "unknown",

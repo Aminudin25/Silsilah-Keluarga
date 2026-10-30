@@ -4,6 +4,7 @@ import {
   initials,
   lifeSpan,
   memorialName,
+  sortByBirth,
   type Family,
 } from "./family.ts";
 import type { MarriageStatus } from "./types.ts";
@@ -25,6 +26,8 @@ export type TreeDatum = {
     photo: string;
     initials: string;
     gen: number;
+    /** peringkat urutan saudara (compareSiblings); dipakai sortChildrenFunction */
+    order: number;
     /** id pasangan -> keterangan pada garis pasangan ("cerai", dst.) */
     spouseNotes: Record<string, string>;
   };
@@ -104,6 +107,9 @@ export function toTreeData(family: Family): TreeDatum[] {
     if (list.length < 2 && !list.includes(r.parent_id)) list.push(r.parent_id);
     parentsOf.set(r.child_id, list);
   }
+  // Satu peringkat global yang konsisten dengan compareSiblings, supaya anak
+  // tampil berurutan (bukan menurut id acak dari database).
+  const order = new Map(sortByBirth(family.people).map((p, i) => [p.id, i]));
   const childrenOf = new Map<string, string[]>();
   for (const [child, parents] of parentsOf) {
     for (const parent of parents) {
@@ -111,6 +117,9 @@ export function toTreeData(family: Family): TreeDatum[] {
       list.push(child);
       childrenOf.set(parent, list);
     }
+  }
+  for (const list of childrenOf.values()) {
+    list.sort((a, b) => order.get(a)! - order.get(b)!);
   }
 
   const spouses = new Map<string, Set<string>>();
@@ -150,6 +159,7 @@ export function toTreeData(family: Family): TreeDatum[] {
       photo: p.photo_url ?? "",
       initials: initials(p.full_name) || "?",
       gen: gen.get(p.id) ?? 1,
+      order: order.get(p.id)!,
       spouseNotes: notes.get(p.id) ?? {},
     },
     rels: {

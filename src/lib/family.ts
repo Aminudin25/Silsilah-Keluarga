@@ -48,15 +48,29 @@ export function memorialName(p: Pick<Person, "full_name" | "is_living" | "gender
   return `${p.gender === "P" ? "Almh." : "Alm."} ${name}`;
 }
 
+/** Angka kecil lebih dulu; yang kosong di belakang. */
+function byNumber(a: number | null | undefined, b: number | null | undefined): number {
+  if (a === b) return 0;
+  if (a == null) return 1;
+  if (b == null) return -1;
+  return a - b;
+}
+
+/**
+ * Urutan saudara kandung (dipakai profil dan pohon): "anak ke-" yang diisi,
+ * lalu tahun lahir, lalu urutan pendaftaran, lalu nama.
+ */
+export function compareSiblings(a: Person, b: Person): number {
+  return (
+    byNumber(a.birth_order, b.birth_order) ||
+    byNumber(a.birth_year, b.birth_year) ||
+    (a.created_at && b.created_at ? a.created_at.localeCompare(b.created_at) : 0) ||
+    a.full_name.localeCompare(b.full_name, "id")
+  );
+}
+
 export function sortByBirth(people: Person[]): Person[] {
-  return [...people].sort((a, b) => {
-    if (a.birth_year !== b.birth_year) {
-      if (a.birth_year == null) return 1;
-      if (b.birth_year == null) return -1;
-      return a.birth_year - b.birth_year;
-    }
-    return a.full_name.localeCompare(b.full_name, "id");
-  });
+  return [...people].sort(compareSiblings);
 }
 
 export function relationsOf(family: Family, id: string) {
