@@ -1,4 +1,11 @@
-import { displayName, lifeSpan, type Family } from "./family.ts";
+import {
+  displayName,
+  generations,
+  initials,
+  lifeSpan,
+  memorialName,
+  type Family,
+} from "./family.ts";
 import type { MarriageStatus } from "./types.ts";
 
 /** Format data yang diminta library family-chart. */
@@ -8,9 +15,16 @@ export type TreeDatum = {
     gender: "M" | "F";
     name: string;
     nickname: string;
+    /** nama untuk kartu, dengan "Alm."/"Almh." bila sudah wafat */
+    title: string;
+    /** tahun lahir – wafat di bawah lingkaran ("" bila tidak diketahui) */
     span: string;
     verified: boolean;
     living: boolean;
+    /** tautan foto bertanda tangan, atau "" (kartu memakai inisial) */
+    photo: string;
+    initials: string;
+    gen: number;
     /** id pasangan -> keterangan pada garis pasangan ("cerai", dst.) */
     spouseNotes: Record<string, string>;
   };
@@ -121,6 +135,7 @@ export function toTreeData(family: Family): TreeDatum[] {
   }
 
   const gender = resolveGenders(family, spouses, coparents);
+  const gen = generations(family);
 
   return family.people.map((p) => ({
     id: p.id,
@@ -128,9 +143,13 @@ export function toTreeData(family: Family): TreeDatum[] {
       gender: gender.get(p.id) ?? "M",
       name: p.full_name,
       nickname: p.nickname ?? "",
-      span: lifeSpan(p),
+      title: memorialName(p),
+      span: p.is_living || p.birth_year || p.death_date ? lifeSpan(p) : "",
       verified: p.verified,
       living: p.is_living,
+      photo: p.photo_url ?? "",
+      initials: initials(p.full_name) || "?",
+      gen: gen.get(p.id) ?? 1,
       spouseNotes: notes.get(p.id) ?? {},
     },
     rels: {
@@ -144,18 +163,23 @@ export function toTreeData(family: Family): TreeDatum[] {
   }));
 }
 
+/** Hanya tautan http(s) yang boleh menjadi src gambar di kartu. */
+function safeImageUrl(url: string): string | null {
+  return /^https?:\/\//i.test(url) ? url : null;
+}
+
 /** Isi kartu pohon. Semua teks di-escape karena dipasang lewat innerHTML. */
-export function cardHtml(d: TreeDatum["data"], id: string): string {
-  const title = escapeHtml(d.name);
-  const nick = d.nickname ? `<div class="ft-nick">${escapeHtml(d.nickname)}</div>` : "";
-  const span = d.span ? `<div class="ft-span">${escapeHtml(d.span)}</div>` : "";
+export function cardHtml(d: TreeDatum["data"]): string {
+  const src = safeImageUrl(d.photo);
+  const avatar = src
+    ? `<img src="${escapeHtml(src)}" alt="" loading="lazy">`
+    : escapeHtml(d.initials);
   const flag = d.verified ? "" : `<span class="ft-flag" title="Belum dipastikan benar">?</span>`;
   return `
-    <div class="card-inner card-rect ft-card ${d.living ? "" : "ft-gone"}">
-      ${flag}
-      <div class="ft-name">${title}</div>
-      ${nick}${span}
-      <a class="ft-open" data-profile href="/orang/${encodeURIComponent(id)}">Profil</a>
+    <div class="card-inner ft-card ${d.living ? "" : "ft-gone"} ${d.gen === 1 ? "ft-elder" : ""}">
+      <span class="ft-name">${escapeHtml(d.title)}</span>
+      <span class="ft-avatar">${avatar}${flag}</span>
+      <span class="ft-years">${escapeHtml(d.span)}</span>
     </div>`;
 }
 

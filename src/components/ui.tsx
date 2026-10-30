@@ -10,7 +10,7 @@ export const inputClass =
   "w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-ink placeholder:text-muted/70 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20";
 
 const btnBase =
-  "inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:opacity-60";
+  "inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition disabled:opacity-60";
 export const btnPrimary = `${btnBase} bg-primary text-on-primary hover:bg-primary-hover`;
 export const btnSecondary = `${btnBase} border border-line bg-surface text-ink hover:bg-surface-2`;
 export const btnDanger = `${btnBase} bg-danger text-white hover:opacity-90`;
@@ -18,31 +18,45 @@ export const btnDanger = `${btnBase} bg-danger text-white hover:opacity-90`;
 const AVATAR_SIZE = {
   sm: "size-9 text-xs",
   md: "size-11 text-sm",
-  lg: "size-20 text-2xl sm:size-24 sm:text-3xl",
+  lg: "size-14 text-lg",
+  xl: "size-24 text-3xl sm:size-28 sm:text-4xl",
 } as const;
 
-/** Lingkaran inisial; warnanya mengikuti jenis kelamin, pudar bila sudah wafat. */
+const AVATAR_TONE = {
+  green: "bg-primary-soft text-primary",
+  saffron: "bg-saffron text-on-saffron",
+} as const;
+
+/**
+ * Foto orang bila ada, selain itu lingkaran inisial. Pudar bila sudah wafat.
+ * photo_url adalah tautan bertanda tangan (berlaku sementara) dari getFamily.
+ */
 export function Avatar({
   person,
   size = "md",
+  tone = "green",
+  className = "",
 }: {
-  person: Pick<Person, "full_name" | "gender" | "is_living">;
+  person: Pick<Person, "full_name" | "is_living" | "photo_url">;
   size?: keyof typeof AVATAR_SIZE;
+  tone?: keyof typeof AVATAR_TONE;
+  className?: string;
 }) {
-  const tone =
-    person.gender === "L"
-      ? "bg-male text-male-ink"
-      : person.gender === "P"
-        ? "bg-female text-female-ink"
-        : "bg-sand text-sand-ink";
   return (
     <span
       aria-hidden="true"
-      className={`inline-flex shrink-0 items-center justify-center rounded-full font-serif font-semibold ring-1 ring-black/5 ${tone} ${AVATAR_SIZE[size]} ${
-        person.is_living ? "" : "opacity-75 saturate-50"
-      }`}
+      className={`inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-bold ${AVATAR_TONE[tone]} ${AVATAR_SIZE[size]} ${
+        person.is_living ? "" : "grayscale-[40%]"
+      } ${className}`}
     >
-      {initials(person.full_name) || "?"}
+      {person.photo_url ? (
+        // Tautan bertanda tangan dari Supabase Storage; next/image tidak perlu
+        // mengoptimalkan foto yang sudah dikecilkan saat diunggah.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={person.photo_url} alt="" loading="lazy" className="size-full object-cover" />
+      ) : (
+        initials(person.full_name) || "?"
+      )}
     </span>
   );
 }
@@ -50,11 +64,11 @@ export function Avatar({
 const BADGE_TONE = {
   gold: "bg-gold-soft text-gold",
   green: "bg-primary-soft text-primary",
-  sand: "bg-sand text-sand-ink",
+  neutral: "bg-surface-2 text-muted",
 } as const;
 
 export function Badge({
-  tone = "sand",
+  tone = "neutral",
   title,
   children,
 }: {
@@ -65,11 +79,17 @@ export function Badge({
   return (
     <span
       title={title}
-      className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${BADGE_TONE[tone]}`}
+      className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${BADGE_TONE[tone]}`}
     >
       {children}
     </span>
   );
+}
+
+/** Label generasi; generasi 1 = leluhur paling atas yang tercatat. */
+export function GenBadge({ gen }: { gen: number | undefined }) {
+  if (!gen) return null;
+  return <Badge tone="gold">Generasi {gen}</Badge>;
 }
 
 export function UnverifiedBadge() {
@@ -97,9 +117,9 @@ export function PageHeader({
     <header className="flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0 space-y-1">
         {eyebrow && (
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gold">{eyebrow}</p>
+          <p className="text-xs font-bold uppercase tracking-[0.14em] text-gold">{eyebrow}</p>
         )}
-        <h1 className="font-serif text-3xl font-semibold tracking-tight">{title}</h1>
+        <h1 className="text-3xl font-extrabold tracking-tight">{title}</h1>
         {description && <p className="text-sm text-muted">{description}</p>}
       </div>
       {action}

@@ -81,16 +81,41 @@ test("semua id di rels menunjuk ke orang yang ada", () => {
 
 test("escapeHtml dan kartu tidak meloloskan HTML dari nama", () => {
   assert.equal(escapeHtml(`<img src=x onerror="a()">&'`), "&lt;img src=x onerror=&quot;a()&quot;&gt;&amp;&#39;");
-  const evil = { ...get("c-anak").data, name: `<script>alert(1)</script>`, nickname: `"><b>x</b>` };
-  const html = cardHtml(evil, "c-anak");
+  const evil = { ...get("c-anak").data, title: `<script>alert(1)</script>`, span: `"><b>x</b>` };
+  const html = cardHtml(evil);
   assert.ok(!html.includes("<script>"));
   assert.ok(!html.includes("<b>x</b>"));
   assert.ok(html.includes("&lt;script&gt;"));
-  assert.ok(html.includes('href="/orang/c-anak"'));
+});
+
+test("kartu memakai foto bila ada, selain itu inisial; tautan selain http ditolak", () => {
+  const base = get("c-anak").data;
+  const withPhoto = cardHtml({ ...base, photo: 'https://x.supabase.co/o/a.webp?token=1&"x' });
+  assert.ok(withPhoto.includes('<img src="https://x.supabase.co/o/a.webp?token=1&amp;&quot;x"'));
+  const noPhoto = cardHtml({ ...base, photo: "" });
+  assert.ok(!noPhoto.includes("<img"));
+  assert.ok(noPhoto.includes(`<span class="ft-avatar">${base.initials}</span>`));
+  assert.ok(!cardHtml({ ...base, photo: "javascript:alert(1)" }).includes("<img"));
+});
+
+test("kartu bulat: nama di atas, lingkaran, tahun di bawah; leluhur diberi kelas sesepuh", () => {
+  const mbah = get("a-mbah").data;
+  assert.equal(mbah.gen, 1);
+  const html = cardHtml(mbah);
+  assert.ok(html.includes("ft-elder"));
+  const order = ["ft-name", "ft-avatar", "ft-years"].map((c) => html.indexOf(`class="${c}"`));
+  assert.ok(order.every((i) => i >= 0) && order[0] < order[1] && order[1] < order[2]);
+});
+
+test("kartu orang wafat diawali Alm./Almh., tahun lahir–wafat di bawah", () => {
+  const base = get("c-anak").data;
+  const html = cardHtml({ ...base, title: "Alm. Budi", span: "1940 – 2001" });
+  assert.ok(html.includes('<span class="ft-name">Alm. Budi</span>'));
+  assert.ok(html.includes('<span class="ft-years">1940 – 2001</span>'));
 });
 
 test("kartu orang yang belum dicek diberi penanda, yang wafat diberi kelas khusus", () => {
-  const html = cardHtml({ ...get("a-mbah").data, verified: false }, "a-mbah");
+  const html = cardHtml({ ...get("a-mbah").data, verified: false });
   assert.ok(html.includes("ft-flag"));
   assert.ok(html.includes("ft-gone"));
 });

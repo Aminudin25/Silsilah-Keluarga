@@ -14,6 +14,9 @@ export type Person = {
   photo_path: string | null;
   bio: string | null;
   verified: boolean;
+  created_at?: string;
+  /** Bukan kolom: tautan foto bertanda tangan, diisi oleh getFamily. */
+  photo_url?: string | null;
 };
 
 export type PersonPrivate = {
@@ -36,4 +39,4 @@ export type Marriage = {
 };
 
 export const PERSON_COLUMNS =
-  "id, full_name, nickname, gender, birth_year, death_date, death_precision, is_living, photo_path, bio, verified";
+  "id, full_name, nickname, gender, birth_year, death_date, death_precision, is_living, photo_path, bio, verified, created_at";

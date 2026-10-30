@@ -35,7 +35,7 @@ export function NavItems({
           key={item.href}
           href={item.href}
           aria-current={active ? "page" : undefined}
-          className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+          className={`rounded-full px-3.5 py-2 text-[15px] font-semibold transition ${
             active ? "bg-primary-soft text-primary" : "text-muted hover:bg-surface-2 hover:text-ink"
           }`}
         >

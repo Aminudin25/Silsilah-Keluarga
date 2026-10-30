@@ -2,12 +2,19 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   defaultFocus,
+  defaultOtherParent,
   displayName,
   familyStats,
+  generations,
   initials,
+  memorialName,
+  needsAttention,
+  recentlyAdded,
+  relationLine,
   lifeSpan,
   relationsOf,
   searchPeople,
+  singleParentChildren,
   sortByBirth,
   type Family,
 } from "./family.ts";
@@ -146,4 +153,132 @@ test("familyStats: siklus pada data tidak membuat macet", () => {
     marriages: [],
   };
   assert.ok(familyStats(cyclic).generations >= 1);
+});
+
+test("generasi: leluhur 1, anak 2, cucu 3; menantu ikut pasangannya", () => {
+  const withInLaw: Family = {
+    ...family,
+    people: [...family.people, person("mnt", "Menantu")],
+    marriages: [
+      ...family.marriages,
+      { id: "m3", person_a: "mnt", person_b: "a1", status: "married", start_year: null, end_year: null },
+    ],
+  };
+  const g = generations(withInLaw);
+  assert.equal(g.get("mbah"), 1);
+  assert.equal(g.get("istri"), 1);
+  assert.equal(g.get("a2"), 2);
+  assert.equal(g.get("c1"), 3);
+  assert.equal(g.get("mnt"), 2);
+});
+
+test("generasi tidak berputar pada data bersiklus", () => {
+  const loop: Family = {
+    people: [person("x", "X"), person("y", "Y")],
+    parentChild: [
+      { parent_id: "x", child_id: "y" },
+      { parent_id: "y", child_id: "x" },
+    ],
+    marriages: [],
+  };
+  const g = generations(loop);
+  assert.ok((g.get("x") ?? 0) >= 1 && (g.get("y") ?? 0) >= 1);
+});
+
+test("baru ditambahkan: urut created_at terbaru, tanpa created_at dilewati", () => {
+  const f: Family = {
+    people: [
+      person("a", "A", { created_at: "2026-01-01T00:00:00Z" }),
+      person("b", "B", { created_at: "2026-03-01T00:00:00Z" }),
+      person("c", "C"),
+    ],
+    parentChild: [],
+    marriages: [],
+  };
+  assert.deepEqual(recentlyAdded(f).map((p) => p.id), ["b", "a"]);
+});
+
+test("keterangan hubungan: anak dari orang tua, atau pasangan dari", () => {
+  assert.match(relationLine(family, "a1"), /^Anak dari (Mbah & Istri Mbah|Istri Mbah & Mbah)$/);
+  assert.equal(relationLine(family, "istri2"), "Pasangan dari Mbah");
+  assert.equal(relationLine({ ...family, people: [...family.people, person("z", "Z")] }, "z"), "");
+});
+
+test("perlu dilengkapi: hanya yang belum dicek, dengan alasan pertama", () => {
+  const items = needsAttention(family, 10);
+  const reason = Object.fromEntries(items.map((i) => [i.person.id, i.reason]));
+  assert.equal(reason.istri, "Tanggal wafat belum diketahui");
+  assert.equal(reason.a1, "Data belum dipastikan benar");
+  assert.equal(items.length, family.people.length); // semua contoh belum dicek
+});
+
+// Kasus nyata: anak ditambahkan dari profil ayah dan dari profil ibu tanpa
+// memilih "orang tua satunya", jadi tiap anak hanya punya satu orang tua.
+const atmo: Family = {
+  people: [
+    person("atmo", "Atmodimedjo", { gender: "L" }),
+    person("adm", "Adminah", { gender: "P" }),
+    person("k1", "Anak Lewat Ayah", { birth_year: 1950 }),
+    person("k2", "Anak Lewat Ibu", { birth_year: 1945 }),
+    person("k3", "Anak Lengkap", { birth_year: 1955 }),
+    person("lain", "Orang Lain"),
+    person("k4", "Anak Orang Lain"),
+  ],
+  parentChild: [
+    { parent_id: "atmo", child_id: "k1" },
+    { parent_id: "adm", child_id: "k2" },
+    { parent_id: "atmo", child_id: "k3" },
+    { parent_id: "adm", child_id: "k3" },
+    { parent_id: "lain", child_id: "k4" },
+  ],
+  marriages: [
+    { id: "m", person_a: "atmo", person_b: "adm", status: "married", start_year: null, end_year: null },
+  ],
+};
+
+test("singleParentChildren: anak yang baru tersambung ke salah satu pasangan", () => {
+  const fromAtmo = singleParentChildren(atmo, "atmo");
+  assert.equal(fromAtmo.length, 1);
+  assert.equal(fromAtmo[0].spouse.id, "adm");
+  // urut dari yang tertua; anak lengkap dan anak orang lain tidak ikut
+  assert.deepEqual(fromAtmo[0].children.map((p) => p.id), ["k2", "k1"]);
+  assert.deepEqual(
+    singleParentChildren(atmo, "adm")[0].children.map((p) => p.id),
+    ["k2", "k1"],
+  );
+});
+
+test("singleParentChildren: kosong bila tidak punya pasangan atau semua anak lengkap", () => {
+  assert.deepEqual(singleParentChildren(atmo, "lain"), []);
+  const lengkap: Family = {
+    ...atmo,
+    parentChild: [
+      { parent_id: "atmo", child_id: "k3" },
+      { parent_id: "adm", child_id: "k3" },
+    ],
+  };
+  assert.deepEqual(singleParentChildren(lengkap, "atmo"), []);
+});
+
+test("defaultOtherParent: satu pasangan, atau satu-satunya yang masih menikah", () => {
+  assert.equal(defaultOtherParent(relationsOf(atmo, "atmo").spouses), "adm");
+  assert.equal(defaultOtherParent([]), null);
+  // Mbah punya dua istri: satu ditinggal wafat, satu masih menikah
+  assert.equal(defaultOtherParent(relationsOf(family, "mbah").spouses), "istri2");
+  const duaMenikah = relationsOf(family, "mbah").spouses.map((s) => ({
+    ...s,
+    marriage: { ...s.marriage, status: "married" as const },
+  }));
+  assert.equal(defaultOtherParent(duaMenikah), null);
+});
+
+test("sebutan Alm./Almh. untuk yang sudah wafat, tanpa digandakan", () => {
+  const p = (full_name: string, x: Partial<Person> = {}) => person("x", full_name, x);
+  assert.equal(memorialName(p("Karto", { is_living: false, gender: "L" })), "Alm. Karto");
+  assert.equal(memorialName(p("Sumirah", { is_living: false, gender: "P" })), "Almh. Sumirah");
+  assert.equal(memorialName(p("Tanpa Gender", { is_living: false })), "Alm. Tanpa Gender");
+  assert.equal(memorialName(p("Rina", { gender: "P" })), "Rina");
+  assert.equal(memorialName(p("Alm. Karto", { is_living: false })), "Alm. Karto");
+  assert.equal(memorialName(p("Almarhumah Siti", { is_living: false, gender: "P" })), "Almarhumah Siti");
+  assert.equal(memorialName(p("Almira", { is_living: false, gender: "P" })), "Almh. Almira");
 });

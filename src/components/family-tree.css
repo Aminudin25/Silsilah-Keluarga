@@ -1,105 +1,150 @@
 /* Tema pohon; memakai warna tema di globals.css, jadi otomatis ikut mode
    terang/gelap. Ukuran kartu harus sama dengan CARD_W/CARD_H di family-tree.tsx. */
 .ft-box.f3 {
-  --background-color: var(--surface-2);
+  --background-color: var(--surface);
   --text-color: var(--ink);
-  --male-color: var(--male);
-  --female-color: var(--female);
-  --genderless-color: var(--sand);
+  --male-color: var(--surface);
+  --female-color: var(--surface);
+  --genderless-color: var(--surface);
   height: min(70vh, 720px);
-  min-height: 380px;
+  min-height: 420px;
   max-height: none;
-  border-radius: 1rem;
+  border-radius: 1.25rem;
   border: 1px solid var(--line);
-  box-shadow: inset 0 1px 3px rgb(60 40 15 / 0.06);
-  background-image: radial-gradient(
-    color-mix(in srgb, var(--muted) 22%, transparent) 1px,
-    transparent 1px
-  );
-  background-size: 22px 22px;
+  background-image: radial-gradient(var(--line) 1px, transparent 1px);
+  background-size: 20px 20px;
   overflow: hidden;
   touch-action: none;
+  font-family: inherit; /* library memakai Roboto */
 }
 
+/* Kartu bulat: nama di atas, foto/inisial di tengah, tahun di bawah.
+   Kotaknya transparan; garis pasangan berhenti di tepi lingkaran. */
 .f3 div.card-inner.ft-card {
-  width: 190px;
-  height: 84px;
+  width: 140px;
+  height: 136px;
   min-height: 0;
-  padding: 6px 10px;
-  border-radius: 12px;
-  border: 1px solid rgb(0 0 0 / 0.06);
-  box-shadow: 0 1px 2px rgb(60 40 15 / 0.08), 0 4px 10px -4px rgb(60 40 15 / 0.15);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
   color: var(--ink);
   text-align: center;
-  position: relative;
-  gap: 1px;
 }
 .ft-name {
-  font-family: var(--font-lora), Georgia, serif;
+  height: 34px; /* dua baris; nama pendek menempel ke lingkaran */
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  max-width: 140px;
+  font-weight: 700;
+  font-size: 13px;
+  line-height: 1.25;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.ft-avatar {
+  position: relative;
+  flex: none;
+  width: 72px;
+  height: 72px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-weight: 800;
+  font-size: 20px;
+  border: 3px solid var(--surface);
+  box-shadow: 0 0 0 1.5px var(--link-line), 0 4px 12px -6px rgb(20 40 30 / 0.35);
+}
+.ft-avatar img {
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  object-fit: cover;
+}
+.ft-elder .ft-avatar {
+  background: var(--saffron);
+  color: var(--on-saffron);
+}
+.ft-years {
+  font-size: 12px;
   font-weight: 600;
-  font-size: 14px;
-  line-height: 1.15;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.ft-nick,
-.ft-span {
-  font-size: 11px;
-  opacity: 0.8;
+  color: var(--muted);
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
 }
-.ft-gone {
-  filter: saturate(0.5);
-  opacity: 0.9;
+.ft-name,
+.ft-years {
+  /* latar tipis agar teks tetap terbaca di atas garis dan titik latar */
+  padding: 0 4px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--surface) 85%, transparent);
+}
+.ft-gone .ft-avatar img,
+.ft-gone .ft-avatar {
+  filter: grayscale(0.5);
 }
 .ft-flag {
   position: absolute;
-  top: 4px;
-  left: 6px;
-  width: 16px;
-  height: 16px;
+  top: -2px;
+  right: -4px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
+  border: 2px solid var(--surface);
   background: var(--gold);
   color: var(--surface);
   font-size: 11px;
   font-weight: 700;
   line-height: 16px;
-}
-.ft-open {
-  position: absolute;
-  top: 4px;
-  right: 6px;
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--surface) 70%, transparent);
-  color: var(--primary);
-  font-size: 11px;
-  font-weight: 600;
-  text-decoration: none;
-}
-.ft-open:hover {
-  background: var(--surface);
-}
-.ft-box.f3 div.card-main .card-inner {
-  outline: 3px solid var(--primary);
-  outline-offset: 2px;
-}
-.ft-box.f3 div.card-inner.f3-path-to-main {
-  outline: 2px solid var(--gold);
-  outline-offset: 2px;
+  text-align: center;
 }
 
-/* Garis penghubung: library menulisnya putih (untuk latar gelap) */
+/* Orang yang sedang difokuskan: lingkaran lebih tegas berbingkai kunyit */
+.ft-box.f3 div.card-main .card-inner.ft-card {
+  outline: none;
+  box-shadow: none;
+}
+.ft-box.f3 div.card-main .ft-avatar {
+  box-shadow: 0 0 0 4px var(--saffron), 0 8px 20px -8px rgb(20 40 30 / 0.5);
+  background: var(--deep);
+  color: var(--on-deep);
+}
+.ft-box.f3 div.card-main .ft-name {
+  color: var(--primary);
+  font-weight: 800;
+}
+/* Bayangan dan outline bawaan library tidak cocok untuk kartu bulat */
+.ft-box.f3 div.card .card-inner,
+.ft-box.f3 div.card:hover .card-inner {
+  box-shadow: none;
+  outline: none;
+}
+.ft-box.f3 div.card:hover .ft-avatar {
+  box-shadow: 0 0 0 2px var(--primary), 0 4px 12px -6px rgb(20 40 30 / 0.35);
+}
+.ft-box.f3 div.card-inner.f3-path-to-main .ft-avatar {
+  box-shadow: 0 0 0 3px var(--saffron);
+}
+
+/* Garis: keturunan hijau pucat, pernikahan kunyit. Library menulisnya putih. */
 .ft-box.f3 path.link {
-  stroke: color-mix(in srgb, var(--muted) 75%, transparent);
-  stroke-width: 1.5px;
+  stroke: var(--link-line);
+  stroke-width: 2px;
+}
+.ft-box.f3 path.link.ft-spouse {
+  stroke: var(--link-spouse);
 }
 .ft-box.f3 path.link.f3-path-to-main {
-  stroke: var(--gold);
+  stroke: var(--saffron);
   stroke-width: 3px;
 }
 .ft-box.f3 .link-text text {

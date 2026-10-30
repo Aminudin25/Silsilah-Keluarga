@@ -7,6 +7,7 @@ import { parsePersonForm, type ParsedPerson } from "@/lib/person-form";
 import { UUID_RE } from "@/lib/family";
 import type { ActionState } from "@/lib/action-state";
 import type { Role } from "@/lib/types";
+import { PHOTO_BUCKET, PHOTO_MAX_BYTES, photoExt, photoPath } from "@/lib/photos";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 type Actor = { supabase: Supabase; role: Role };
@@ -38,6 +39,8 @@ function explain(err: { code?: string; message: string }): string {
     return "Ditolak: orang ini berada di luar cabang yang Anda kelola.";
   }
   if (err.code === "23505") return "Data itu sudah tercatat.";
+  // raise exception dari fungsi database kita: pesannya sudah untuk pengguna
+  if (err.code === "P0001") return err.message;
   return `Gagal menyimpan: ${err.message}`;
 }
 
@@ -135,7 +138,9 @@ export async function addChildAction(
 
   const extraErr = await saveExtras(actor.supabase, newId, parsed);
   revalidatePath(`/orang/${parentId}`);
+  if (otherParent) revalidatePath(`/orang/${otherParent}`);
   revalidatePath("/orang");
+  revalidatePath("/pohon");
   if (extraErr) return { error: extraErr };
   return { ok: `${parsed.person.full_name} ditambahkan sebagai anak.` };
 }
@@ -215,6 +220,134 @@ export async function updatePersonAction(
   return done([`/orang/${personId}`, "/orang"], "Perubahan disimpan.");
 }
 
+/**
+ * Jadikan anak yang baru tercatat pada salah satu pasangan sebagai anak
+ * bersama: tiap anak yang dicentang disambungkan ke orang tua yang belum.
+ */
+export async function linkSharedChildrenAction(
+  personId: string,
+  spouseId: string,
+  _prev: ActionState,
+  fd: FormData,
+): Promise<ActionState> {
+  const actor = await getActor();
+  if (!actor || !UUID_RE.test(personId) || !UUID_RE.test(spouseId)) return DENIED;
+
+  const childIds = [
+    ...new Set(fd.getAll("child").filter((v): v is string => typeof v === "string" && UUID_RE.test(v))),
+  ];
+  if (childIds.length === 0) return { error: "Centang minimal satu anak." };
+
+  // Baca ulang dari database: halaman bisa sudah basi.
+  const { data: rows, error: readErr } = await actor.supabase
+    .from("parent_child")
+    .select("parent_id, child_id")
+    .in("child_id", childIds);
+  if (readErr) return { error: explain(readErr) };
+
+  let linked = 0;
+  for (const child of childIds) {
+    const parents = (rows ?? []).filter((r) => r.child_id === child).map((r) => r.parent_id);
+    const hasMe = parents.includes(personId);
+    const hasSpouse = parents.includes(spouseId);
+    if (hasMe === hasSpouse) continue; // sudah lengkap, atau bukan anak pasangan ini
+    const { error } = await actor.supabase.rpc("add_parent", {
+      p_child: child,
+      p_parent: hasMe ? spouseId : personId,
+    });
+    if (error) {
+      return {
+        error: `${explain(error)}${linked ? ` (${linked} anak sudah tersambung sebelumnya.)` : ""}`,
+      };
+    }
+    linked++;
+  }
+
+  if (linked === 0) return { error: "Anak yang dipilih sudah tersambung ke keduanya." };
+  return done(
+    [`/orang/${personId}`, `/orang/${spouseId}`, ...childIds.map((c) => `/orang/${c}`), "/orang", "/pohon", "/"],
+    `${linked} anak kini tercatat sebagai anak bersama.`,
+  );
+}
+
+/** Foto lama di storage; kosong bila tidak ada atau tidak terlihat. */
+async function currentPhoto(supabase: Supabase, personId: string): Promise<string | null> {
+  const { data } = await supabase
+    .from("person")
+    .select("photo_path")
+    .eq("id", personId)
+    .maybeSingle();
+  return data?.photo_path ?? null;
+}
+
+/** Hapus berkas foto; kegagalan hanya dicatat (data orang sudah benar). */
+async function removeObject(supabase: Supabase, path: string | null) {
+  if (!path) return;
+  const { error } = await supabase.storage.from(PHOTO_BUCKET).remove([path]);
+  if (error) console.error("Gagal menghapus foto lama:", error.message);
+}
+
+/**
+ * Pasang atau ganti foto. Browser sudah memotong dan mengecilkannya; server
+ * tetap memeriksa jenis dan ukuran. Kebijakan storage membatasi ke cabang.
+ */
+export async function uploadPhotoAction(
+  personId: string,
+  _prev: ActionState,
+  fd: FormData,
+): Promise<ActionState> {
+  const actor = await getActor();
+  if (!actor || !UUID_RE.test(personId)) return DENIED;
+
+  const file = fd.get("photo");
+  if (!(file instanceof File) || file.size === 0) return { error: "Pilih foto dulu." };
+  if (!photoExt(file.type)) return { error: "Foto harus berformat JPG, PNG, atau WebP." };
+  if (file.size > PHOTO_MAX_BYTES) return { error: "Foto terlalu besar (maksimal 2 MB)." };
+
+  const old = await currentPhoto(actor.supabase, personId);
+  const path = photoPath(personId, file.type, crypto.randomUUID());
+  const { error: upErr } = await actor.supabase.storage
+    .from(PHOTO_BUCKET)
+    .upload(path, file, { contentType: file.type, upsert: false });
+  if (upErr) {
+    return {
+      error: /row-level|unauthori[sz]ed|403/i.test(upErr.message)
+        ? "Ditolak: orang ini berada di luar cabang yang Anda kelola."
+        : `Gagal mengunggah foto: ${upErr.message}`,
+    };
+  }
+
+  const { data, error } = await actor.supabase
+    .from("person")
+    .update({ photo_path: path })
+    .eq("id", personId)
+    .select("id");
+  if (error || !data?.length) {
+    await removeObject(actor.supabase, path);
+    return { error: error ? explain(error) : "Tidak ditemukan, atau di luar cabang Anda." };
+  }
+
+  if (old && old !== path) await removeObject(actor.supabase, old);
+  return done([`/orang/${personId}`, "/orang", "/pohon", "/"], "Foto tersimpan.");
+}
+
+export async function removePhotoAction(personId: string): Promise<ActionState> {
+  const actor = await getActor();
+  if (!actor || !UUID_RE.test(personId)) return DENIED;
+
+  const old = await currentPhoto(actor.supabase, personId);
+  const { data, error } = await actor.supabase
+    .from("person")
+    .update({ photo_path: null })
+    .eq("id", personId)
+    .select("id");
+  if (error) return { error: explain(error) };
+  if (!data?.length) return { error: "Tidak ditemukan, atau di luar cabang Anda." };
+
+  await removeObject(actor.supabase, old);
+  return done([`/orang/${personId}`, "/orang", "/pohon", "/"], "Foto dihapus.");
+}
+
 /** Hanya super admin. Anak dari orang ini tidak ikut terhapus, hanya putus tautan. */
 export async function deletePersonAction(
   personId: string,
@@ -227,6 +360,7 @@ export async function deletePersonAction(
     return { error: "Centang kotak konfirmasi dulu untuk menghapus." };
   }
 
+  const photo = await currentPhoto(actor.supabase, personId);
   const { data, error } = await actor.supabase
     .from("person")
     .delete()
@@ -234,6 +368,7 @@ export async function deletePersonAction(
     .select("id");
   if (error) return { error: explain(error) };
   if (!data?.length) return { error: "Orang tidak ditemukan." };
+  await removeObject(actor.supabase, photo);
 
   revalidatePath("/orang");
   redirect("/orang");
