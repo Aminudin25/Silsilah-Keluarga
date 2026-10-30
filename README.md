@@ -3,7 +3,7 @@
 Website silsilah keluarga yang privat (hanya untuk anggota yang diundang).
 Next.js (App Router) + TypeScript + Tailwind, dengan Supabase (Postgres, Auth, Storage).
 
-Status: **Fase 0 — fondasi** (login magic link, skema database, RLS, fungsi penulisan).
+Status: **Fase 0 — fondasi** (login kode email, skema database, RLS, fungsi penulisan).
 Pohon, profil, dan form admin menyusul di fase berikutnya.
 
 ## Peran
@@ -23,10 +23,20 @@ Hanya **anon key** yang dipakai aplikasi. Jangan pernah menaruh `service_role` k
 
 ## Menyiapkan Supabase (sekali saja)
 1. **Authentication > Sign In / Providers:** matikan pendaftaran publik (*Allow new users to sign up*).
-2. **Authentication > URL Configuration:** isi *Site URL* dan tambahkan `http://localhost:3000/auth/callback` serta URL produksi `/auth/callback` ke *Redirect URLs*.
-3. **SQL Editor:** jalankan berurutan `supabase/migrations/0001_schema.sql`, lalu `0002_security.sql`.
-4. **Authentication > Users > Add user:** buat akun Anda sendiri.
-5. **SQL Editor:** jalankan `supabase/seed/bootstrap_super_admin.sql` setelah mengganti emailnya.
+2. **Authentication > URL Configuration:** isi *Site URL* (`http://localhost:3000` saat pengembangan, domain produksi setelah deploy).
+3. **Authentication > Email Templates > Magic Link:** login memakai **kode**, bukan tautan, jadi ganti isi templat dengan kode `{{ .Token }}`:
+   - Subject: `Kode masuk Silsilah Keluarga`
+   - Body:
+     ```html
+     <h2>Kode masuk Anda</h2>
+     <p>Masukkan kode ini di halaman login:</p>
+     <p style="font-size:28px;letter-spacing:6px"><b>{{ .Token }}</b></p>
+     <p>Kode berlaku 1 jam. Abaikan email ini jika Anda tidak memintanya.</p>
+     ```
+   Kode tidak terikat browser, jadi aman dibuka dari aplikasi email mana pun.
+4. **SQL Editor:** jalankan berurutan `supabase/migrations/0001_schema.sql`, lalu `0002_security.sql`.
+5. **Authentication > Users > Add user:** buat akun Anda sendiri.
+6. **SQL Editor:** jalankan `supabase/seed/bootstrap_super_admin.sql` setelah mengganti emailnya.
 
 ## Menguji RLS (lokal, tanpa Supabase)
 Butuh Postgres 15+ dan `psql`:
@@ -38,6 +48,6 @@ Jalankan ulang setiap kali migrasi atau kebijakan RLS berubah.
 
 ## Struktur
 - `src/proxy.ts`, `src/lib/supabase/` — penyegaran sesi dan klien Supabase (di Next.js 16, `middleware` bernama `proxy`).
-- `src/app/login`, `src/app/auth/*` — login magic link, callback, keluar.
+- `src/app/login`, `src/app/auth/*` — login dengan kode email, callback (cadangan), keluar.
 - `supabase/migrations/` — skema, RLS, dan fungsi `add_child` / `add_spouse`.
 - `supabase/tests/` — pengujian RLS.

@@ -1,85 +1,139 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
-export default function LoginPage() {
-  const [email, setEmail] = useState("");
-  const [status, setStatus] = useState<"idle" | "loading" | "sent" | "error">(
-    "idle",
-  );
-  const [message, setMessage] = useState("");
+type Step = "email" | "code";
 
-  async function onSubmit(e: React.FormEvent) {
+export default function LoginPage() {
+  const router = useRouter();
+  const [step, setStep] = useState<Step>("email");
+  const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  function describe(err: { status?: number; code?: string; message: string }) {
+    if (err.status === 429) {
+      return "Terlalu banyak permintaan. Tunggu beberapa menit lalu coba lagi.";
+    }
+    return `${err.code ?? err.message}`;
+  }
+
+  async function sendCode(e: React.FormEvent) {
     e.preventDefault();
-    setStatus("loading");
+    setLoading(true);
+    setError("");
 
     const supabase = createClient();
-    const { error } = await supabase.auth.signInWithOtp({
-      email,
-      options: {
-        // Hanya akun yang sudah diundang admin yang boleh masuk
-        shouldCreateUser: false,
-        emailRedirectTo: `${window.location.origin}/auth/callback`,
-      },
+    const { error: err } = await supabase.auth.signInWithOtp({
+      email: email.trim(),
+      // Hanya akun yang sudah diundang admin yang boleh masuk
+      options: { shouldCreateUser: false },
     });
 
-    if (error) {
-      console.error("Login gagal:", error);
-      setStatus("error");
-      if (error.status === 429) {
-        setMessage(
-          "Terlalu banyak permintaan tautan. Tunggu beberapa menit lalu coba lagi.",
-        );
-      } else {
-        const detail = error.code ?? error.message;
-        setMessage(
-          `Tidak bisa mengirim tautan. Pastikan email Anda sudah diundang oleh admin. (kode: ${detail})`,
-        );
-      }
+    setLoading(false);
+    if (err) {
+      console.error("Gagal mengirim kode:", err);
+      setError(
+        `Tidak bisa mengirim kode. Pastikan email Anda sudah diundang oleh admin. (${describe(err)})`,
+      );
       return;
     }
-    setStatus("sent");
-    setMessage("Tautan masuk sudah dikirim. Periksa kotak masuk email Anda.");
+    setStep("code");
   }
+
+  async function verifyCode(e: React.FormEvent) {
+    e.preventDefault();
+    setLoading(true);
+    setError("");
+
+    const supabase = createClient();
+    const { error: err } = await supabase.auth.verifyOtp({
+      email: email.trim(),
+      token: code.trim(),
+      type: "email",
+    });
+
+    if (err) {
+      console.error("Kode ditolak:", err);
+      setLoading(false);
+      setError(`Kode salah atau sudah kedaluwarsa. (${describe(err)})`);
+      return;
+    }
+    router.replace("/");
+    router.refresh();
+  }
+
+  const inputClass =
+    "w-full rounded-lg border border-black/20 bg-transparent px-3 py-2 dark:border-white/25";
+  const buttonClass =
+    "w-full rounded-lg bg-emerald-700 px-3 py-2 font-medium text-white disabled:opacity-60";
 
   return (
     <main className="flex min-h-screen items-center justify-center p-6">
-      <form
-        onSubmit={onSubmit}
-        className="w-full max-w-sm space-y-4 rounded-xl border border-black/10 p-6 shadow-sm dark:border-white/15"
-      >
+      <div className="w-full max-w-sm space-y-4 rounded-xl border border-black/10 p-6 shadow-sm dark:border-white/15">
         <h1 className="text-xl font-semibold">Silsilah Keluarga Besar</h1>
-        <p className="text-sm opacity-70">
-          Masuk dengan email yang sudah didaftarkan admin. Kami kirimkan
-          tautan masuk, tanpa kata sandi.
-        </p>
-        <input
-          type="email"
-          required
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          placeholder="email@contoh.com"
-          className="w-full rounded-lg border border-black/20 bg-transparent px-3 py-2 dark:border-white/25"
-        />
-        <button
-          type="submit"
-          disabled={status === "loading" || status === "sent"}
-          className="w-full rounded-lg bg-emerald-700 px-3 py-2 font-medium text-white disabled:opacity-60"
-        >
-          {status === "loading" ? "Mengirim…" : "Kirim tautan masuk"}
-        </button>
-        {message && (
-          <p
-            role="status"
-            className={
-              status === "error" ? "text-sm text-red-600" : "text-sm text-emerald-700"
-            }
-          >
-            {message}
+
+        {step === "email" ? (
+          <form onSubmit={sendCode} className="space-y-4">
+            <p className="text-sm opacity-70">
+              Masuk dengan email yang sudah didaftarkan admin. Kami kirimkan
+              kode masuk ke email Anda, tanpa kata sandi.
+            </p>
+            <input
+              type="email"
+              required
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="email@contoh.com"
+              className={inputClass}
+            />
+            <button type="submit" disabled={loading} className={buttonClass}>
+              {loading ? "Mengirim…" : "Kirim kode masuk"}
+            </button>
+          </form>
+        ) : (
+          <form onSubmit={verifyCode} className="space-y-4">
+            <p className="text-sm opacity-70">
+              Kami mengirim kode ke <strong>{email}</strong>. Masukkan kode itu
+              di bawah. Periksa juga folder spam.
+            </p>
+            <input
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              required
+              maxLength={10}
+              value={code}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+              placeholder="Kode dari email"
+              className={`${inputClass} text-center text-2xl tracking-[0.3em]`}
+            />
+            <button type="submit" disabled={loading} className={buttonClass}>
+              {loading ? "Memeriksa…" : "Masuk"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setStep("email");
+                setCode("");
+                setError("");
+              }}
+              className="w-full text-sm underline opacity-70"
+            >
+              Gunakan email lain
+            </button>
+          </form>
+        )}
+
+        {error && (
+          <p role="alert" className="text-sm text-red-600">
+            {error}
           </p>
         )}
-      </form>
+      </div>
     </main>
   );
 }
