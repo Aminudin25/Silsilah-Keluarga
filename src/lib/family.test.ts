@@ -1,0 +1,103 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  displayName,
+  lifeSpan,
+  relationsOf,
+  searchPeople,
+  sortByBirth,
+  type Family,
+} from "./family.ts";
+import type { Person } from "./types.ts";
+
+function person(id: string, full_name: string, extra: Partial<Person> = {}): Person {
+  return {
+    id,
+    full_name,
+    nickname: null,
+    gender: null,
+    birth_year: null,
+    death_date: null,
+    death_precision: "unknown",
+    is_living: true,
+    photo_path: null,
+    bio: null,
+    verified: false,
+    ...extra,
+  };
+}
+
+// Mbah + Istri -> Anak1, Anak2 (beda ibu: Anak2 anak Mbah + Istri2)
+const family: Family = {
+  people: [
+    person("mbah", "Mbah", { is_living: false, birth_year: 1900, death_date: "1975-01-01" }),
+    person("istri", "Istri Mbah", { is_living: false }),
+    person("istri2", "Istri Kedua", { is_living: false }),
+    person("a1", "Anak Satu", { birth_year: 1930 }),
+    person("a2", "Anak Dua", { birth_year: 1935, nickname: "Dua" }),
+    person("c1", "Cucu", { birth_year: 1960 }),
+  ],
+  parentChild: [
+    { parent_id: "mbah", child_id: "a1" },
+    { parent_id: "istri", child_id: "a1" },
+    { parent_id: "mbah", child_id: "a2" },
+    { parent_id: "istri2", child_id: "a2" },
+    { parent_id: "a1", child_id: "c1" },
+  ],
+  marriages: [
+    { id: "m1", person_a: "mbah", person_b: "istri", status: "widowed", start_year: 1925, end_year: 1950 },
+    { id: "m2", person_a: "istri2", person_b: "mbah", status: "married", start_year: 1952, end_year: null },
+  ],
+};
+
+test("orang tua, anak, dan saudara (termasuk saudara tiri)", () => {
+  const r = relationsOf(family, "a1");
+  assert.deepEqual(r.parents.map((p) => p.id).sort(), ["istri", "mbah"]);
+  assert.deepEqual(r.children.map((p) => p.id), ["c1"]);
+  assert.deepEqual(r.siblings.map((p) => p.id), ["a2"]);
+});
+
+test("pasangan dibaca dari kedua arah relasi", () => {
+  const r = relationsOf(family, "mbah");
+  assert.deepEqual(
+    r.spouses.map((s) => [s.person.id, s.marriage.status]).sort(),
+    [["istri", "widowed"], ["istri2", "married"]],
+  );
+  assert.deepEqual(relationsOf(family, "istri2").spouses.map((s) => s.person.id), ["mbah"]);
+});
+
+test("anak diurutkan dari yang tertua", () => {
+  assert.deepEqual(relationsOf(family, "mbah").children.map((p) => p.id), ["a1", "a2"]);
+});
+
+test("orang tanpa relasi menghasilkan daftar kosong", () => {
+  const r = relationsOf(family, "c1");
+  assert.equal(r.children.length, 0);
+  assert.equal(r.spouses.length, 0);
+  assert.deepEqual(r.parents.map((p) => p.id), ["a1"]);
+});
+
+test("sortByBirth menaruh tahun kosong di akhir", () => {
+  const sorted = sortByBirth([
+    person("x", "Zed"),
+    person("y", "Ali", { birth_year: 2000 }),
+    person("z", "Budi", { birth_year: 1990 }),
+  ]);
+  assert.deepEqual(sorted.map((p) => p.id), ["z", "y", "x"]);
+});
+
+test("searchPeople: semua kata harus cocok, tidak peduli huruf besar", () => {
+  assert.deepEqual(searchPeople(family.people, "anak dua").map((p) => p.id), ["a2"]);
+  // cocok sebagian kata: "dua" ada di "Istri Kedua" dan "Anak Dua"
+  assert.deepEqual(searchPeople(family.people, "DUA").map((p) => p.id), ["istri2", "a2"]);
+  assert.equal(searchPeople(family.people, "   ").length, family.people.length);
+  assert.equal(searchPeople(family.people, "tidakada").length, 0);
+});
+
+test("displayName dan lifeSpan", () => {
+  assert.equal(displayName(person("a", "Siti Aminah", { nickname: "Mina" })), "Siti Aminah (Mina)");
+  assert.equal(lifeSpan(person("a", "A", { birth_year: 1990 })), "lahir 1990");
+  assert.equal(lifeSpan(person("a", "A", { is_living: false, birth_year: 1900, death_date: "1975-01-01" })), "1900 – 1975");
+  assert.equal(lifeSpan(person("a", "A", { is_living: false })), "sudah wafat");
+  assert.equal(lifeSpan(person("a", "A", { is_living: false, death_date: "1980-01-01" })), "? – 1980");
+});

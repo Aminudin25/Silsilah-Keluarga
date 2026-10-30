@@ -56,6 +56,19 @@ expect $A    "admin hapus relasi sendiri (1 baris)"      "$(cnt "delete from par
 expect $A    "admin hapus relasi lintas cabang (0 baris)" "$(cnt "delete from parent_child where parent_id='$MBAH' and child_id='$ANAK2'")" 0
 expect $S    "super admin add_child di mana saja"        "select add_child('$CUCU2A','Cicit2') is not null;" t
 
+# --- alur persis seperti Server Actions di aplikasi (argumen RPC bernama, null) ---
+expect $A "alur tambah anak: RPC + lengkapi detail + data privat" "select add_child(p_parent => '$CUCU1A', p_full_name => 'Cicit Uji', p_nickname => null, p_gender => null, p_birth_year => null, p_is_living => false, p_other_parent => null) as nid \\gset
+update person set death_date='1999-01-01', death_precision='year', bio='b', verified=true where id=:'nid';
+insert into person_private(person_id, birth_date, birth_precision, city, phone) values (:'nid', null, 'unknown', 'Kota', null) on conflict (person_id) do update set city = excluded.city;
+select (select verified from person where id=:'nid')::text || ',' || (select city from person_private where person_id=:'nid');" "true,Kota"
+expect $A "alur tambah pasangan: RPC + ubah status pernikahan" "select add_spouse(p_person => '$CUCU1A', p_full_name => 'Pasangan Uji', p_nickname => null, p_gender => 'P', p_birth_year => 1990, p_is_living => true, p_start_year => 2015) as nid \\gset
+update marriage set status='divorced' where person_a='$CUCU1A' and person_b=:'nid';
+select status::text from marriage where person_b=:'nid';" "divorced"
+expect $A "alur tambah anak dengan orang tua kedua dalam cabang" "select add_child(p_parent => '$ANAK1', p_full_name => 'Anak Dua Ortu', p_other_parent => '$CUCU1B') as nid \\gset
+select count(*) from parent_child where child_id = :'nid';" 2
+expect $SELF "member tidak bisa upsert data privat orang lain" "insert into person_private(person_id, city) values ('$CUCU2A', 'x') on conflict (person_id) do update set city = excluded.city;" ERROR
+expect $S "super admin menambah orang pertama + data privat langsung" "$(cnt "insert into person(full_name, created_by) values ('Mbah Baru', '$S')")" 1
+
 # anon
 for sql in "select count(*) from person;" "select add_child('$CUCU1A','X');"; do
   out=$(printf "begin;\nset local role anon;\n%s\nrollback;\n" "$sql" | $P -d $DB 2>&1 | head -1)
