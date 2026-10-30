@@ -6,6 +6,8 @@ import * as f3 from "family-chart";
 import "family-chart/styles/family-chart.css";
 import "./family-tree.css";
 import { cardHtml, type TreeDatum } from "@/lib/tree-data";
+import { Icon } from "./icons";
+import { btnPrimary, btnSecondary, cardClass, inputClass } from "./ui";
 
 // Harus sama dengan ukuran .ft-card di family-tree.css
 const CARD_W = 190;
@@ -93,14 +95,13 @@ export function FamilyTree({
     chart.updateTree({ tree_position: "main_to_middle" });
   }
 
-  const selectClass =
-    "w-full rounded-lg border border-black/20 bg-transparent px-2 py-2 text-sm dark:border-white/25";
+  const selectClass = `${inputClass} py-2 text-sm`;
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className={`${cardClass} grid grid-cols-2 gap-3 p-4 sm:grid-cols-4`}>
         <label className="col-span-2 space-y-1">
-          <span className="text-xs font-medium opacity-70">Fokus ke</span>
+          <span className="text-xs font-medium text-muted">Fokus ke</span>
           <select
             value={mainId}
             onChange={(e) => focusOn(e.target.value)}
@@ -114,7 +115,7 @@ export function FamilyTree({
           </select>
         </label>
         <label className="space-y-1">
-          <span className="text-xs font-medium opacity-70">Generasi di atas</span>
+          <span className="text-xs font-medium text-muted">Generasi di atas</span>
           <select value={up} onChange={(e) => setDepth("up", Number(e.target.value))} className={selectClass}>
             {DEPTHS.map((n) => (
               <option key={n} value={n}>{n}</option>
@@ -122,7 +123,7 @@ export function FamilyTree({
           </select>
         </label>
         <label className="space-y-1">
-          <span className="text-xs font-medium opacity-70">Generasi di bawah</span>
+          <span className="text-xs font-medium text-muted">Generasi di bawah</span>
           <select value={down} onChange={(e) => setDepth("down", Number(e.target.value))} className={selectClass}>
             {DEPTHS.map((n) => (
               <option key={n} value={n}>{n}</option>
@@ -131,18 +132,22 @@ export function FamilyTree({
         </label>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 text-sm">
-        <Link href={`/orang/${mainId}`} className="rounded-lg bg-emerald-700 px-3 py-2 font-medium text-white">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <Link href={`/orang/${mainId}`} className={btnPrimary}>
+          <Icon name="users" className="size-4" />
           Buka profil
         </Link>
         <button
           type="button"
           onClick={() => chartRef.current?.updateTree({ tree_position: "fit" })}
-          className="rounded-lg border border-black/20 px-3 py-2 dark:border-white/25"
+          className={btnSecondary}
         >
+          <Icon name="maximize" className="size-4" />
           Lihat semua
         </button>
-        <span className="opacity-60">Ketuk kartu untuk berpindah fokus. Geser dan cubit untuk zoom.</span>
+        <span className="text-xs text-muted sm:ml-auto">
+          Ketuk kartu untuk berpindah fokus. Geser dan cubit untuk zoom.
+        </span>
       </div>
 
       <div ref={box} className="f3 f3-cont ft-box" aria-label="Pohon silsilah" />

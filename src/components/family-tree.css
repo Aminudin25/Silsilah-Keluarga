@@ -1,28 +1,24 @@
-/* Tema pohon; mengikuti mode terang/gelap perangkat. Ukuran kartu harus sama
-   dengan CARD_W/CARD_H di family-tree.tsx. */
+/* Tema pohon; memakai warna tema di globals.css, jadi otomatis ikut mode
+   terang/gelap. Ukuran kartu harus sama dengan CARD_W/CARD_H di family-tree.tsx. */
 .ft-box.f3 {
-  --background-color: #f6f6f3;
-  --text-color: #171717;
-  --male-color: #a9cddb;
-  --female-color: #eab6bf;
-  --genderless-color: #d4d4d4;
+  --background-color: var(--surface-2);
+  --text-color: var(--ink);
+  --male-color: var(--male);
+  --female-color: var(--female);
+  --genderless-color: var(--sand);
   height: min(70vh, 720px);
   min-height: 380px;
   max-height: none;
-  border-radius: 12px;
-  border: 1px solid rgb(0 0 0 / 0.12);
+  border-radius: 1rem;
+  border: 1px solid var(--line);
+  box-shadow: inset 0 1px 3px rgb(60 40 15 / 0.06);
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--muted) 22%, transparent) 1px,
+    transparent 1px
+  );
+  background-size: 22px 22px;
   overflow: hidden;
   touch-action: none;
-}
-@media (prefers-color-scheme: dark) {
-  .ft-box.f3 {
-    --background-color: #161616;
-    --text-color: #ededed;
-    --male-color: #3f6676;
-    --female-color: #7a4850;
-    --genderless-color: #444;
-    border-color: rgb(255 255 255 / 0.18);
-  }
 }
 
 .f3 div.card-inner.ft-card {
@@ -30,12 +26,16 @@
   height: 84px;
   min-height: 0;
   padding: 6px 10px;
-  border-radius: 10px;
+  border-radius: 12px;
+  border: 1px solid rgb(0 0 0 / 0.06);
+  box-shadow: 0 1px 2px rgb(60 40 15 / 0.08), 0 4px 10px -4px rgb(60 40 15 / 0.15);
+  color: var(--ink);
   text-align: center;
   position: relative;
   gap: 1px;
 }
 .ft-name {
+  font-family: var(--font-lora), Georgia, serif;
   font-weight: 600;
   font-size: 14px;
   line-height: 1.15;
@@ -53,61 +53,56 @@
   text-overflow: ellipsis;
 }
 .ft-gone {
-  filter: saturate(0.55);
+  filter: saturate(0.5);
+  opacity: 0.9;
 }
 .ft-flag {
   position: absolute;
-  top: 3px;
-  left: 5px;
+  top: 4px;
+  left: 6px;
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: #f59e0b;
-  color: #fff;
+  background: var(--gold);
+  color: var(--surface);
   font-size: 11px;
   font-weight: 700;
   line-height: 16px;
 }
 .ft-open {
   position: absolute;
-  top: 3px;
-  right: 5px;
-  padding: 1px 6px;
+  top: 4px;
+  right: 6px;
+  padding: 1px 7px;
   border-radius: 999px;
-  background: rgb(255 255 255 / 0.55);
-  color: #0f3d36;
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  color: var(--primary);
   font-size: 11px;
   font-weight: 600;
   text-decoration: none;
 }
 .ft-open:hover {
-  background: rgb(255 255 255 / 0.9);
+  background: var(--surface);
 }
 .ft-box.f3 div.card-main .card-inner {
-  outline: 4px solid #0f766e;
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
 }
 .ft-box.f3 div.card-inner.f3-path-to-main {
-  outline: 3px solid #0f766e;
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
 }
 
 /* Garis penghubung: library menulisnya putih (untuk latar gelap) */
 .ft-box.f3 path.link {
-  stroke: #6b7280;
+  stroke: color-mix(in srgb, var(--muted) 75%, transparent);
   stroke-width: 1.5px;
 }
 .ft-box.f3 path.link.f3-path-to-main {
-  stroke: #0f766e;
+  stroke: var(--gold);
   stroke-width: 3px;
 }
 .ft-box.f3 .link-text text {
   fill: var(--text-color) !important; /* library memberi fill putih inline */
   font-size: 11px !important;
-}
-@media (prefers-color-scheme: dark) {
-  .ft-box.f3 path.link {
-    stroke: #9ca3af;
-  }
-  .ft-box.f3 path.link.f3-path-to-main {
-    stroke: #5eead4;
-  }
 }

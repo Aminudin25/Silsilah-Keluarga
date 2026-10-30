@@ -1,24 +1,95 @@
 @import "tailwindcss";
 
+/* Tema "hangat klasik": kertas krem, tinta cokelat tua, hijau hutan, dan emas.
+   Mode gelap mengikuti perangkat. Warna dipakai lewat kelas Tailwind
+   (bg-paper, text-ink, border-line, bg-primary, ...) dan oleh family-tree.css. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  color-scheme: light;
+  --paper: #f8f3ea;
+  --surface: #fffdf9;
+  --surface-2: #f2ebdd;
+  --ink: #2a241e;
+  --muted: #75695c;
+  --line: #e5dac7;
+  --primary: #2f5d46;
+  --primary-hover: #244a37;
+  --primary-soft: #e2ece3;
+  --on-primary: #ffffff;
+  --gold: #a5772a;
+  --gold-soft: #f5e8cb;
+  --danger: #a3392b;
+  --danger-soft: #f8e1dc;
+  --male: #d5e3e9;
+  --male-ink: #2d5566;
+  --female: #f2dcd7;
+  --female-ink: #7a3b37;
+  --sand: #ebe2d1;
+  --sand-ink: #6b5d48;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    color-scheme: dark;
+    --paper: #15120e;
+    --surface: #1e1a15;
+    --surface-2: #28221b;
+    --ink: #efe8dc;
+    --muted: #a99b88;
+    --line: #3a3229;
+    --primary: #74b18e;
+    --primary-hover: #88c1a0;
+    --primary-soft: #233629;
+    --on-primary: #0f1610;
+    --gold: #d8ae5e;
+    --gold-soft: #3a2f1a;
+    --danger: #e27b6b;
+    --danger-soft: #3b201b;
+    --male: #24373f;
+    --male-ink: #a9cbd9;
+    --female: #3e2927;
+    --female-ink: #ebb8b0;
+    --sand: #302a21;
+    --sand-ink: #cdbda3;
   }
 }
 
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-soft: var(--primary-soft);
+  --color-on-primary: var(--on-primary);
+  --color-gold: var(--gold);
+  --color-gold-soft: var(--gold-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-male: var(--male);
+  --color-male-ink: var(--male-ink);
+  --color-female: var(--female);
+  --color-female-ink: var(--female-ink);
+  --color-sand: var(--sand);
+  --color-sand-ink: var(--sand-ink);
+  --font-sans: var(--font-jakarta), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: var(--font-lora), Georgia, "Times New Roman", serif;
+  --shadow-soft: 0 1px 2px rgb(60 40 15 / 0.05), 0 4px 16px -4px rgb(60 40 15 / 0.08);
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background-color: var(--paper);
+  background-image: radial-gradient(
+    ellipse 90% 50% at 50% -10%,
+    color-mix(in srgb, var(--gold-soft) 70%, transparent),
+    transparent 70%
+  );
+  background-repeat: no-repeat;
+  color: var(--ink);
+}
+
+::selection {
+  background: color-mix(in srgb, var(--gold) 30%, transparent);
 }

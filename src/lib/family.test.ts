@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {
   defaultFocus,
   displayName,
+  familyStats,
+  initials,
   lifeSpan,
   relationsOf,
   searchPeople,
@@ -113,4 +115,35 @@ test("defaultFocus: permintaan, akun, akar cabang, lalu leluhur dengan anak terb
 
 test("defaultFocus: silsilah kosong menghasilkan null", () => {
   assert.equal(defaultFocus({ people: [], parentChild: [], marriages: [] }), null);
+});
+
+test("initials: dua kata pertama, gelar bertitik dilewati", () => {
+  assert.equal(initials("Siti Aminah Rahayu"), "SA");
+  assert.equal(initials("  budi  "), "B");
+  assert.equal(initials("H. Ahmad Dahlan"), "AD");
+  assert.equal(initials("Hj."), "H");
+  assert.equal(initials("Ñoño 'Ana'"), "ÑA");
+  assert.equal(initials(""), "");
+});
+
+test("familyStats: jumlah, masih hidup, belum dicek, dan generasi", () => {
+  assert.deepEqual(familyStats(family), { total: 6, living: 3, unverified: 6, generations: 3 });
+  assert.deepEqual(familyStats({ people: [], parentChild: [], marriages: [] }), {
+    total: 0,
+    living: 0,
+    unverified: 0,
+    generations: 0,
+  });
+});
+
+test("familyStats: siklus pada data tidak membuat macet", () => {
+  const cyclic: Family = {
+    people: [person("a", "A"), person("b", "B")],
+    parentChild: [
+      { parent_id: "a", child_id: "b" },
+      { parent_id: "b", child_id: "a" },
+    ],
+    marriages: [],
+  };
+  assert.ok(familyStats(cyclic).generations >= 1);
 });

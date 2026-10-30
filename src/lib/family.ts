@@ -10,6 +10,20 @@ export function displayName(p: Pick<Person, "full_name" | "nickname">): string {
   return p.nickname ? `${p.full_name} (${p.nickname})` : p.full_name;
 }
 
+/**
+ * Dua huruf untuk avatar: huruf awal dua kata pertama nama lengkap.
+ * Gelar bertitik (H., Hj., Dr.) dilewati bila masih ada kata lain.
+ */
+export function initials(fullName: string): string {
+  const words = fullName.trim().split(/\s+/).filter((w) => /\p{L}/u.test(w));
+  const plain = words.filter((w) => !w.endsWith("."));
+  const pick = plain.length > 0 ? plain : words;
+  return pick
+    .slice(0, 2)
+    .map((w) => w.match(/\p{L}/u)![0].toUpperCase())
+    .join("");
+}
+
 function deathYear(p: Person): number | null {
   return p.death_date ? Number(p.death_date.slice(0, 4)) : null;
 }
@@ -75,6 +89,37 @@ export function searchPeople(people: Person[], query: string): Person[] {
     const hay = `${p.full_name} ${p.nickname ?? ""}`.toLowerCase();
     return tokens.every((t) => hay.includes(t));
   });
+}
+
+/** Ringkasan untuk beranda. Generasi = rantai orang tua-anak terpanjang. */
+export function familyStats(family: Family) {
+  const childrenOf = new Map<string, string[]>();
+  for (const r of family.parentChild) {
+    childrenOf.set(r.parent_id, [...(childrenOf.get(r.parent_id) ?? []), r.child_id]);
+  }
+  const depth = new Map<string, number>();
+  const visiting = new Set<string>();
+  const depthOf = (id: string): number => {
+    const known = depth.get(id);
+    if (known !== undefined) return known;
+    if (visiting.has(id)) return 0; // data rusak (siklus): jangan berputar
+    visiting.add(id);
+    let d = 1;
+    for (const c of childrenOf.get(id) ?? []) d = Math.max(d, 1 + depthOf(c));
+    visiting.delete(id);
+    depth.set(id, d);
+    return d;
+  };
+
+  let generations = 0;
+  for (const p of family.people) generations = Math.max(generations, depthOf(p.id));
+
+  return {
+    total: family.people.length,
+    living: family.people.filter((p) => p.is_living).length,
+    unverified: family.people.filter((p) => !p.verified).length,
+    generations,
+  };
 }
 
 export const UUID_RE =

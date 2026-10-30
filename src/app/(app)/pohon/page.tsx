@@ -4,12 +4,19 @@ import { getFamily, getViewer } from "@/lib/data";
 import { defaultFocus, displayName, lifeSpan, UUID_RE } from "@/lib/family";
 import { toTreeData } from "@/lib/tree-data";
 import { FamilyTree } from "@/components/family-tree";
+import { Notice, NotRegistered, PageHeader } from "@/components/ui";
 
 export default function TreePage({ searchParams }: PageProps<"/pohon">) {
   return (
-    <main className="mx-auto max-w-5xl space-y-4 p-4 sm:p-6">
-      <h1 className="text-2xl font-semibold">Pohon silsilah</h1>
-      <Suspense fallback={<p className="opacity-60">Memuat pohon…</p>}>
+    <main className="mx-auto max-w-5xl space-y-5 px-4 py-8 sm:px-6">
+      <PageHeader
+        eyebrow="Garis keturunan"
+        title="Pohon silsilah"
+        description="Leluhur di atas, keturunan di bawah, pasangan di samping."
+      />
+      <Suspense
+        fallback={<div className="h-[min(70vh,720px)] animate-pulse rounded-2xl bg-surface-2" />}
+      >
         <Tree searchParams={searchParams} />
       </Suspense>
     </main>
@@ -26,13 +33,7 @@ async function Tree({
   const requested = raw && UUID_RE.test(raw) ? raw : null;
 
   const viewer = await getViewer();
-  if (!viewer?.role) {
-    return (
-      <p className="text-amber-700">
-        Akun Anda belum terdaftar di silsilah. Hubungi admin keluarga.
-      </p>
-    );
-  }
+  if (!viewer?.role) return <NotRegistered />;
 
   const family = await getFamily();
   const initialId = defaultFocus(family, {
@@ -43,13 +44,13 @@ async function Tree({
 
   if (!initialId) {
     return (
-      <p className="opacity-70">
+      <Notice icon="tree">
         Belum ada orang di silsilah.{" "}
-        <Link href="/orang" className="underline">
+        <Link href="/orang" className="font-medium text-primary underline-offset-2 hover:underline">
           Mulai dari daftar orang
         </Link>
         .
-      </p>
+      </Notice>
     );
   }
 

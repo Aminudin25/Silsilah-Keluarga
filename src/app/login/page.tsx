@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { Icon } from "@/components/icons";
+import { btnPrimary, cardClass, inputClass } from "@/components/ui";
 
 type Step = "email" | "code";
 
@@ -71,42 +73,60 @@ export default function LoginPage() {
     router.refresh();
   }
 
-  const inputClass =
-    "w-full rounded-lg border border-black/20 bg-transparent px-3 py-2 dark:border-white/25";
-  const buttonClass =
-    "w-full rounded-lg bg-emerald-700 px-3 py-2 font-medium text-white disabled:opacity-60";
+  const buttonClass = `w-full ${btnPrimary}`;
 
   return (
-    <main className="flex min-h-screen items-center justify-center p-6">
-      <div className="w-full max-w-sm space-y-4 rounded-xl border border-black/10 p-6 shadow-sm dark:border-white/15">
-        <h1 className="text-xl font-semibold">Silsilah Keluarga Besar</h1>
+    <main className="flex min-h-screen flex-col items-center justify-center gap-6 p-6">
+      <div className="flex flex-col items-center gap-3 text-center">
+        <span className="flex size-14 items-center justify-center rounded-2xl bg-primary text-on-primary shadow-soft">
+          <Icon name="tree" className="size-7" />
+        </span>
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold">Keluarga Besar</p>
+          <h1 className="font-serif text-3xl font-semibold tracking-tight">Silsilah Keluarga</h1>
+        </div>
+      </div>
 
+      <div className={`${cardClass} w-full max-w-sm space-y-5 p-6 sm:p-7`}>
         {step === "email" ? (
           <form onSubmit={sendCode} className="space-y-4">
-            <p className="text-sm opacity-70">
-              Masuk dengan email yang sudah didaftarkan admin. Kami kirimkan
-              kode masuk ke email Anda, tanpa kata sandi.
-            </p>
-            <input
-              type="email"
-              required
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="email@contoh.com"
-              className={inputClass}
-            />
+            <div className="space-y-1">
+              <h2 className="font-serif text-xl font-semibold">Masuk</h2>
+              <p className="text-sm text-muted">
+                Masuk dengan email yang sudah didaftarkan admin. Kami kirimkan
+                kode masuk ke email Anda, tanpa kata sandi.
+              </p>
+            </div>
+            <div className="relative">
+              <Icon
+                name="mail"
+                className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-muted"
+              />
+              <input
+                type="email"
+                required
+                autoComplete="email"
+                aria-label="Email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="email@contoh.com"
+                className={`${inputClass} pl-11`}
+              />
+            </div>
             <button type="submit" disabled={loading} className={buttonClass}>
               {loading ? "Mengirim…" : "Kirim kode masuk"}
             </button>
           </form>
         ) : (
           <form onSubmit={verifyCode} className="space-y-4">
-            <p className="text-sm opacity-70">
-              Kami mengirim kode ke <strong>{email}</strong>. Masukkan kode itu
-              di bawah. Periksa juga folder spam. Jika email hanya berisi
-              tautan, klik tautan itu di browser yang sama dengan halaman ini.
-            </p>
+            <div className="space-y-1">
+              <h2 className="font-serif text-xl font-semibold">Masukkan kode</h2>
+              <p className="text-sm text-muted">
+                Kami mengirim kode ke <strong className="text-ink">{email}</strong>.
+                Periksa juga folder spam. Jika email hanya berisi tautan, klik
+                tautan itu di browser yang sama dengan halaman ini.
+              </p>
+            </div>
             <input
               inputMode="numeric"
               autoComplete="one-time-code"
@@ -127,7 +147,7 @@ export default function LoginPage() {
                 setCode("");
                 setError("");
               }}
-              className="w-full text-sm underline opacity-70"
+              className="w-full text-sm font-medium text-muted underline-offset-2 hover:text-ink hover:underline"
             >
               Gunakan email lain
             </button>
@@ -135,11 +155,19 @@ export default function LoginPage() {
         )}
 
         {error && (
-          <p role="alert" className="text-sm text-red-600">
+          <p
+            role="alert"
+            className="rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
+          >
             {error}
           </p>
         )}
       </div>
+
+      <p className="flex items-center gap-1.5 text-xs text-muted">
+        <Icon name="lock" className="size-3.5" />
+        Situs privat, hanya untuk anggota keluarga yang diundang.
+      </p>
     </main>
   );
 }

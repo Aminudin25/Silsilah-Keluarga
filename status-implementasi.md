@@ -1,0 +1,26 @@
+# Status Implementasi (per 30 Okt 2026)
+
+Repo: github.com/Aminudin25/Silsilah-Keluarga (branch `main`). Rencana dan keputusan: `claude/kebutuhan-dan-rencana.md`. Skema: `claude/skema-database.md`. Cara menjalankan dan menyiapkan Supabase: `README.md` di repo.
+
+## Selesai
+- **Fase 0 — fondasi:** Next.js 16 + TypeScript + Tailwind, login dengan kode email (bukan tautan), skema Supabase, RLS, fungsi `add_child` / `add_spouse`, super admin.
+- **Fase 1 — input data:** `/orang` (daftar + pencarian), `/orang/baru` (khusus super admin), `/orang/[id]` (profil, tambah anak/pasangan, ubah, hapus).
+- **Fase 2 — pohon:** `/pohon` dengan library `family-chart`; fokus ke satu orang, generasi atas/bawah bisa diatur, tema terang/gelap.
+
+## Pengujian
+- `npm test`: 28 tes logika (relasi, validasi form, adaptor pohon, fokus bawaan).
+- `supabase/tests/run_rls_tests.sh`: 29 tes RLS dan alur Server Actions di Postgres lokal.
+- Render pohon diuji di Chromium (HP dan laptop, terang dan gelap). Belum diuji terhadap Supabase sungguhan dari sandbox Claude; diuji langsung oleh user.
+
+## Hal yang perlu diingat
+- Next.js 16: `middleware` bernama `proxy` (`src/proxy.ts`); Cache Components aktif, jadi pembacaan sesi harus di dalam `<Suspense>` dan didahului `connection()` (lihat `src/lib/data.ts`).
+- Email: SMTP Gmail (App Password) dipasang di Supabase karena templat email hanya bisa diubah dengan SMTP sendiri, dan batas email bawaan sangat kecil.
+- Setelah `git pull`, jalankan `npm install` (ada dependensi baru `family-chart`).
+- Hapus data dummy dengan `delete from person;` — **jangan** `truncate person cascade` (ikut mengosongkan tabel `profile`, super admin hilang).
+- Menjadikan admin cabang masih lewat SQL (contoh di README); belum ada form di aplikasi.
+- Penghapusan orang bersifat permanen dan hanya untuk super admin.
+
+## Berikutnya
+- **Fase 3:** galeri foto dan cerita keluarga (butuh Supabase Storage, bucket privat, tag orang).
+- **Fase 4:** rilis (deploy Vercel, tambah URL produksi di Supabase Redirect URLs dan Site URL, cadangan data, uji di HP).
+- Kemungkinan tambahan: form kelola admin cabang, ekspor/cadangan JSON, cetak/unduh pohon.

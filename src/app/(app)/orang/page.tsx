@@ -2,13 +2,28 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { getFamily, getViewer } from "@/lib/data";
 import { searchPeople } from "@/lib/family";
+import { Icon } from "@/components/icons";
 import { PersonLink } from "@/components/person-link";
+import {
+  btnPrimary,
+  btnSecondary,
+  inputClass,
+  NotRegistered,
+  PageHeader,
+  Skeleton,
+} from "@/components/ui";
 
 export default function PeoplePage({ searchParams }: PageProps<"/orang">) {
   return (
-    <main className="mx-auto max-w-2xl space-y-4 p-6">
-      <h1 className="text-2xl font-semibold">Daftar orang</h1>
-      <Suspense fallback={<p className="opacity-60">Memuat…</p>}>
+    <main className="mx-auto max-w-3xl space-y-6 px-4 py-8 sm:px-6">
+      <Suspense
+        fallback={
+          <>
+            <PageHeader eyebrow="Anggota keluarga" title="Daftar orang" />
+            <Skeleton rows={5} />
+          </>
+        }
+      >
         <PeopleList searchParams={searchParams} />
       </Suspense>
     </main>
@@ -27,9 +42,10 @@ async function PeopleList({
   const viewer = await getViewer();
   if (!viewer?.role) {
     return (
-      <p className="text-amber-700">
-        Akun Anda belum terdaftar di silsilah. Hubungi admin keluarga.
-      </p>
+      <>
+        <PageHeader eyebrow="Anggota keluarga" title="Daftar orang" />
+        <NotRegistered />
+      </>
     );
   }
 
@@ -39,57 +55,79 @@ async function PeopleList({
 
   return (
     <>
+      <PageHeader
+        eyebrow="Anggota keluarga"
+        title="Daftar orang"
+        description={
+          family.people.length > 0
+            ? q
+              ? `${results.length} dari ${family.people.length} orang cocok dengan “${q}”`
+              : `${family.people.length} orang tercatat`
+            : undefined
+        }
+        action={
+          isSuper &&
+          family.people.length > 0 && (
+            <Link href="/orang/baru" className={btnSecondary}>
+              <Icon name="plus" className="size-4" />
+              Tambah orang
+            </Link>
+          )
+        }
+      />
+
       <form action="/orang" className="flex gap-2">
-        <input
-          name="q"
-          defaultValue={q}
-          placeholder="Cari nama…"
-          className="min-w-0 flex-1 rounded-lg border border-black/20 bg-transparent px-3 py-2 dark:border-white/25"
-        />
-        <button className="rounded-lg bg-emerald-700 px-4 py-2 font-medium text-white">
-          Cari
-        </button>
+        <div className="relative min-w-0 flex-1">
+          <Icon
+            name="search"
+            className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-muted"
+          />
+          <input
+            name="q"
+            defaultValue={q}
+            placeholder="Cari nama atau panggilan…"
+            aria-label="Cari nama"
+            className={`${inputClass} pl-11`}
+          />
+        </div>
+        <button className={btnPrimary}>Cari</button>
       </form>
 
       {family.people.length === 0 ? (
-        <div className="space-y-3 rounded-lg border border-dashed border-black/25 p-4 dark:border-white/30">
-          <p>Belum ada seorang pun di silsilah.</p>
-          {isSuper ? (
-            <Link
-              href="/orang/baru"
-              className="inline-block rounded-lg bg-emerald-700 px-4 py-2.5 font-medium text-white"
-            >
+        <div className="flex flex-col items-center gap-4 rounded-3xl border border-dashed border-line bg-surface/60 px-6 py-12 text-center">
+          <span className="flex size-14 items-center justify-center rounded-2xl bg-primary-soft text-primary">
+            <Icon name="tree" className="size-7" />
+          </span>
+          <div className="space-y-1">
+            <p className="font-serif text-xl font-semibold">Silsilah masih kosong</p>
+            <p className="text-sm text-muted">
+              {isSuper
+                ? "Mulai dari leluhur tertua yang diketahui, lalu tambahkan anak dan pasangannya."
+                : "Super admin perlu menambahkan orang pertama terlebih dahulu."}
+            </p>
+          </div>
+          {isSuper && (
+            <Link href="/orang/baru" className={btnPrimary}>
+              <Icon name="plus" className="size-4" />
               Tambah orang pertama (Mbah)
             </Link>
-          ) : (
-            <p className="text-sm opacity-70">
-              Super admin perlu menambahkan orang pertama terlebih dahulu.
-            </p>
           )}
         </div>
+      ) : results.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-line px-6 py-10 text-center text-muted">
+          Tidak ada nama yang cocok.{" "}
+          <Link href="/orang" className="font-medium text-primary underline-offset-2 hover:underline">
+            Tampilkan semua
+          </Link>
+        </div>
       ) : (
-        <>
-          <p className="text-sm opacity-70">
-            {q
-              ? `${results.length} dari ${family.people.length} orang cocok dengan “${q}”`
-              : `${family.people.length} orang`}
-          </p>
-          <ul className="space-y-2">
-            {results.map((p) => (
-              <li key={p.id}>
-                <PersonLink person={p} />
-              </li>
-            ))}
-          </ul>
-          {results.length === 0 && (
-            <p className="opacity-70">Tidak ada nama yang cocok.</p>
-          )}
-          {isSuper && (
-            <Link href="/orang/baru" className="inline-block text-sm underline">
-              Tambah orang tanpa relasi
-            </Link>
-          )}
-        </>
+        <ul className="grid gap-2 sm:grid-cols-2">
+          {results.map((p) => (
+            <li key={p.id}>
+              <PersonLink person={p} />
+            </li>
+          ))}
+        </ul>
       )}
     </>
   );
