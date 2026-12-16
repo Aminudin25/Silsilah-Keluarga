@@ -301,3 +301,8 @@ test("sortByBirth: anak ke- dulu, lalu tahun lahir, lalu urutan pendaftaran, lal
   const tua = person("x", "Tua", { birth_year: 1950, created_at: at(9) });
   assert.equal(sortByBirth([a, tua])[0].full_name, "Tua");
 });
+
+
+test("simulasi CI gagal", () => {
+  throw new Error("Simulasi kegagalan CI");
+});
