@@ -1,0 +1,38 @@
+
+name: CI
+#on = menentukan kapan workflow dijalankan. Dalam hal ini, workflow akan dijalankan ketika ada pull request ke branch main atau ketika ada push ke branch main.
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+
+jobs:
+  test:
+    name: Lint and Test
+    # runs-on = menentukan sistem operasi yang digunakan untuk menjalankan job. Dalam hal ini, job akan dijalankan pada sistem operasi Ubuntu versi terbaru.
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+
+            # Install dependencies, run lint, and run tests
+      - name: Install dependencies
+        run: npm ci
+
+            # npm run lint = menjalankan perintah lint yang telah didefinisikan dalam package.json. Perintah ini akan memeriksa kode sumber untuk memastikan bahwa kode tersebut sesuai dengan aturan linting yang telah ditentukan.
+      - name: Run lint
+        run: npm run lint
+
+            # npm run test = menjalankan perintah test yang telah didefinisikan dalam package.json. Perintah ini akan menjalankan semua pengujian unit yang telah ditulis untuk proyek ini.
+      - name: Run tests
+        run: npm run test
